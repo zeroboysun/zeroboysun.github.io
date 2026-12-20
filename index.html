@@ -129,6 +129,34 @@ header.top{position:sticky;top:0;z-index:50;background:rgba(13,16,23,.86);backdr
 .dd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:14px}
 .dd-grid .wev{box-shadow:0 6px 16px rgba(0,0,0,.28)}
 .dd-empty{padding:26px 10px;text-align:center;color:var(--mut);font-size:13px;background:rgba(255,255,255,.015);border:1px dashed var(--line);border-radius:12px}
+/* ===== 截图二模板：星期 Tab + 当天海报网格 ===== */
+.week-tabs{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 14px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.week-tabs::-webkit-scrollbar{display:none}
+.wt-tab{flex:1 0 auto;min-width:66px;padding:11px 12px;border-radius:13px;border:1px solid var(--line);background:var(--bg2);color:var(--sub);font-size:15px;font-weight:800;letter-spacing:.5px;cursor:pointer;transition:all .15s;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:4px;font-family:inherit}
+.wt-tab:hover{border-color:rgba(255,91,110,.5);color:var(--txt);transform:translateY(-1px)}
+.wt-tab.on{background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;border-color:transparent;box-shadow:0 8px 18px rgba(255,91,110,.38)}
+.wt-tab.today:not(.on){color:var(--pri);border-color:rgba(255,91,110,.45);background:rgba(255,91,110,.07)}
+.wt-tab .wt-now{font-size:11px;font-weight:900;opacity:.92}
+.wt-tab.on .wt-now{color:#fff}
+.day-detail{margin-top:4px;background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);border-radius:18px;padding:18px 18px 20px}
+.dp-head{display:flex;align-items:baseline;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.dp-wd{font-size:25px;font-weight:900;color:var(--txt);letter-spacing:1px;line-height:1.1}
+.dp-count{font-size:14px;color:var(--sub);font-weight:700}
+.dp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(152px,1fr));gap:20px 14px}
+.dp-card{min-width:0;display:flex;flex-direction:column;gap:9px;cursor:pointer;transition:transform .16s}
+.dp-card:hover{transform:translateY(-3px)}
+.dp-poster{position:relative;aspect-ratio:2/3;border-radius:14px;overflow:hidden;background:linear-gradient(135deg,var(--blue),var(--pri));border:1px solid var(--line);box-shadow:0 10px 22px rgba(0,0,0,.38)}
+.dp-poster img{width:100%;height:100%;object-fit:cover;object-position:center top;display:block;transition:transform .28s}
+.dp-card:hover .dp-poster img{transform:scale(1.06)}
+.dp-poster::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.05) 55%,rgba(0,0,0,.28));pointer-events:none}
+.dp-ph{width:100%;height:100%;display:grid;place-items:center;font-size:34px;font-weight:900;color:#fff}
+.dp-star{position:absolute;top:8px;right:8px;width:27px;height:27px;border-radius:50%;background:rgba(0,0,0,.62);display:grid;place-items:center;font-size:14px;line-height:1;color:#fbbf24;opacity:0;transition:opacity .15s;z-index:3;backdrop-filter:blur(2px);text-shadow:0 0 4px rgba(0,0,0,.9);cursor:pointer}
+.dp-card.followed .dp-star{opacity:1}
+.dp-poster:hover .dp-star{opacity:1}
+.dp-name{font-size:14px;font-weight:800;color:var(--txt);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.7em}
+.dp-sub{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dp-sub .dp-ep{color:var(--pri2);font-weight:700;margin-right:5px}
+.dp-empty{padding:44px 12px;text-align:center;color:var(--mut);font-size:14px;background:rgba(255,255,255,.015);border:1px dashed var(--line);border-radius:14px;line-height:1.9}
 /* 侧栏倒计时 */
 .side{display:flex;flex-direction:column;gap:16px;position:sticky;top:74px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:15px;box-shadow:var(--shadow)}
@@ -234,6 +262,9 @@ footer.foot a{color:var(--sub)}
   .show-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
   .poster{height:200px;font-size:44px}
   .week-col{min-height:300px;padding:6px}.week-col .wd b{font-size:14px}.wev-cover{aspect-ratio:2/3}.wev-title{font-size:11px}.wev-info{padding:16px 7px 7px}.dd-grid{grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:10px}.day-detail{padding:12px}
+  .week-tabs{gap:6px;padding-bottom:10px}.wt-tab{min-width:56px;padding:9px 8px;font-size:14px;border-radius:11px}.wt-tab .wt-now{font-size:10px}
+  .day-detail{padding:14px 12px 16px;border-radius:15px}.dp-head{gap:9px;margin-bottom:13px}.dp-wd{font-size:20px}.dp-count{font-size:13px}
+  .dp-grid{grid-template-columns:repeat(3,1fr);gap:15px 10px}.dp-name{font-size:12.5px;min-height:2.5em}.dp-sub{font-size:11px}.dp-star{width:23px;height:23px;font-size:12px;top:6px;right:6px}
   .modal-mask{padding:18px 10px}.modal-hero{height:160px}
 }
 </style>
@@ -748,44 +779,52 @@ function eventCardHtml(e){
     +(s&&s.genre?'<span class="wev-meta">'+esc(s.genre)+(s.network?' · '+esc(s.network):'')+'</span>':'')
     +'</span></div>';
 }
+// 截图二模板：封面在上、剧名与更新时间在下的竖排海报卡
+function dayCardHtml(e){
+  const s=getShow(e.showId);const followed=isFollowing(e.showId);
+  const poster=(s&&s.poster)?'<img src="'+s.poster+'" loading="lazy" onerror="this.style.display=\'none\'">':'<span class="dp-ph" style="background:'+(s?s.color:gradientFor(e.title))+'">'+esc((s?s.title:e.title).slice(0,1))+'</span>';
+  const ds=String(e.date||"").replace(/-/g,"/");
+  const sub=(e.epLabel?'<span class="dp-ep">'+esc(e.epLabel)+'</span>':'')+esc(ds)+(e.time?(" "+esc(e.time)):"")+" 更新";
+  return '<div class="dp-card'+(followed?' followed':'')+'" data-show="'+e.showId+'" title="'+esc(e.title)+'">'
+    +'<div class="dp-poster" data-show="'+e.showId+'">'+poster
+    +'<span class="dp-star" data-follow="'+e.showId+'" title="'+(followed?'点击移出追剧':'点击加入追剧')+'">★</span></div>'
+    +'<div class="dp-name">'+esc(e.title)+'</div>'
+    +'<div class="dp-sub">'+sub+'</div></div>';
+}
 function renderCalendar(){
   const anchor=new Date(state.cursor);anchor.setHours(0,0,0,0);
   const start=addDays(anchor,-((anchor.getDay()+6)%7)); // 锚点所在周的周一
   const days=[];for(let i=0;i<7;i++)days.push(addDays(start,i));
   $("#calTitle").textContent=weekRangeLabel(days[0],days[6]);
-  $("#calSub").textContent="周视图 · 点日期查看当天更新，点封面右上角 ★ 收藏";
+  $("#calSub").textContent="点顶部星期切换日期，封面右上角 ★ 加入 / 移出追剧";
   const body=$("#calBody");
-  const evs=eventsInRange(days[0],addDays(days[6],1));
-  const byDate={};evs.forEach(e=>{(byDate[e.date]=byDate[e.date]||[]).push(e);});
   const todayK=dkey(new Date());
-  const selK=dkey(state.selectedDate||new Date());
-  let html='<div class="cal-week">';
+  let sel=state.selectedDate||new Date();
+  let selK=dkey(sel);
+  // 选中日不在当前周时，兜底选本周周一
+  if(selK<dkey(days[0])||selK>dkey(days[6])){sel=days[0];state.selectedDate=sel;selK=dkey(sel);}
+  // 顶部星期 Tab（周一 → 周日，今天带“今”）
+  let html='<div class="week-tabs" role="tablist">';
   days.forEach(d=>{
-    const k=dkey(d);const list=byDate[k]||[];
-    const isToday=k===todayK;const isSel=k===selK;
-    html+='<div class="week-col '+(isToday?"today":"")+(isSel?" selected":"")+'" data-date="'+k+'"><div class="wd"><span class="wd-name">'+WEEK_CN[d.getDay()]+'</span><b>'+d.getDate()+'</b></div>';
-    if(!list.length){html+='<div class="week-empty">暂无更新</div>';}
-    list.forEach(e=>{html+=eventCardHtml(e);});
-    html+='</div>';
+    const k=dkey(d);const isToday=k===todayK;const isSel=k===selK;
+    html+='<button type="button" class="wt-tab'+(isSel?" on":"")+(isToday?" today":"")+'" data-date="'+k+'" role="tab" aria-selected="'+isSel+'">'
+      +WEEK_CN[d.getDay()]+(isToday?'<span class="wt-now">· 今</span>':'')+'</button>';
   });
-  html+='</div>';body.innerHTML=html;
-  // 绑定事件
-  $$("#calBody [data-show]").forEach(el=>el.addEventListener("click",()=>openShow(el.dataset.show)));
-  $$("#calBody [data-follow]").forEach(el=>el.addEventListener("click",ev=>{ev.stopPropagation();toggleFollow(el.dataset.follow);}));
-  $$("#calBody .week-col").forEach(col=>col.addEventListener("click",e=>{
-    if(e.target.closest(".wev"))return; // 点事件卡片走卡片自身动作，不触发选日
-    selectDay(col.dataset.date);
-  }));
+  html+='</div>';
+  body.innerHTML=html;
+  $$("#calBody .wt-tab").forEach(tab=>tab.addEventListener("click",()=>selectDay(tab.dataset.date)));
   renderDayDetail();
   renderCountdown();renderToday();loadAnimeRec();
 }
-// 选中某一天：高亮列 + 下方展示当天全部更新海报
+// 选中某一天：切换顶部星期 Tab + 下方展示当天全部更新海报
 function selectDay(k){
   const [y,m,d]=k.split("-").map(Number);
   state.selectedDate=new Date(y,m-1,d);
   renderCalendar();
-  const dd=$("#dayDetail");
-  if(dd)requestAnimationFrame(()=>dd.scrollIntoView({behavior:"smooth",block:"nearest"}));
+  if(window.innerWidth<=980){
+    const dd=$("#dayDetail");
+    if(dd)requestAnimationFrame(()=>dd.scrollIntoView({behavior:"smooth",block:"start"}));
+  }
 }
 function renderDayDetail(){
   const box=$("#dayDetail");if(!box)return;
@@ -795,12 +834,13 @@ function renderDayDetail(){
   const end=addDays(start,1);
   const evs=eventsInRange(start,end).filter(e=>e.date===k);
   const isToday=k===dkey(new Date());
-  const head=(sel.getMonth()+1)+"月"+sel.getDate()+"日 "+WEEK_CN[sel.getDay()]+(isToday?" · 今天":"");
-  let html='<div class="dd-head"><div class="dd-title">'+head+'</div><div class="dd-count">'+(evs.length?("共 "+evs.length+" 部更新"):"当天暂无更新")+'</div></div>';
+  const wdName=WEEK_CN[sel.getDay()];
+  let html='<div class="dp-head"><span class="dp-wd">'+wdName+(isToday?' · 今':'')+'</span>'
+    +'<span class="dp-count">'+(evs.length?evs.length+" 部":"暂无更新")+'</span></div>';
   if(!evs.length){
-    html+='<div class="dd-empty">这一天没有更新安排，点上方其他日期看看～</div>';
+    html+='<div class="dp-empty">这一天没有更新安排<br>点上方其他星期看看～</div>';
   }else{
-    html+='<div class="dd-grid">'+evs.map(eventCardHtml).join("")+'</div>';
+    html+='<div class="dp-grid">'+evs.map(dayCardHtml).join("")+'</div>';
   }
   box.innerHTML=html;
   $$("#dayDetail [data-show]").forEach(el=>el.addEventListener("click",()=>openShow(el.dataset.show)));
@@ -1157,8 +1197,8 @@ $("#calTodayBtn").onclick=()=>{
   state.selectedDate=new Date();
   renderCalendar();
   requestAnimationFrame(()=>{
-    const col=document.querySelector('#calBody .week-col[data-date="'+dkey(new Date())+'"]');
-    if(col)col.scrollIntoView({behavior:"smooth",block:"nearest",inline:"center"});
+    const tab=document.querySelector('#calBody .wt-tab[data-date="'+dkey(new Date())+'"]');
+    if(tab)tab.scrollIntoView({behavior:"smooth",block:"nearest",inline:"center"});
   });
 };
 $("#todayBtn").onclick=()=>{state.cursor=new Date();state.selectedDate=new Date();switchView("calendar");};
