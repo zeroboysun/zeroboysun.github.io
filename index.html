@@ -603,6 +603,18 @@ async function tmdbDetail(tmdbId){
     episodes:t.number_of_episodes||0, source:"tmdb"
   };
 }
+// 统一合并 TMDB 缓存：列表/推荐/详情对象字段完整度不同，空排期/封面不得覆盖已缓存的有效数据
+function mergeTmdbCache(id,patch){
+  const old=state.tmdbCache[id]||{};
+  const merged=Object.assign({},old,patch);
+  if(!patch.nextAir&&old.nextAir)merged.nextAir=old.nextAir;
+  if(!patch.nextEpLabel&&old.nextEpLabel)merged.nextEpLabel=old.nextEpLabel;
+  if(!patch.nextEpName&&old.nextEpName)merged.nextEpName=old.nextEpName;
+  if(!patch.poster&&old.poster)merged.poster=old.poster;
+  if(!patch.backdrop&&old.backdrop)merged.backdrop=old.backdrop;
+  state.tmdbCache[id]=merged;
+  return merged;
+}
 async function syncTmdbFollowing(){
   const ids=Object.keys(state.following).filter(id=>id.startsWith("tmdb-"));
   if(!ids.length)return;
@@ -611,12 +623,7 @@ async function syncTmdbFollowing(){
     const f=state.following[id];
     try{
       const d=await tmdbDetail(f.tmdbId||id.replace("tmdb-",""));
-      const old=state.tmdbCache[id]||{};
-      const merged=Object.assign({},old,d);
-      // 新详情缺少下一集排期时保留缓存旧排期，避免一次空响应清空日历事件
-      if(!d.nextAir&&old.nextAir)merged.nextAir=old.nextAir;
-      if(!d.nextEpLabel&&old.nextEpLabel)merged.nextEpLabel=old.nextEpLabel;
-      state.tmdbCache[id]=merged;ok++;
+      mergeTmdbCache(id,d);ok++;
     }catch(e){/* 忽略单部失败 */}
   }));
   save("zc_tmdb_cache",state.tmdbCache);
@@ -684,7 +691,7 @@ async function loadRegionPage(region,page,reset){
     const res=await fetchRegionPage(region,page);
     state.discoverResults=reset?res.list:(state.discoverResults||[]).concat(res.list);
     state.discoverPage=page;state.discoverTotalPages=res.totalPages;state.discoverHasMore=page<res.totalPages;
-    res.list.forEach(s=>{state.tmdbCache[s.id]=s;});
+    res.list.forEach(s=>mergeTmdbCache(s.id,s));
     save("zc_tmdb_cache",state.tmdbCache);
   }catch(e){
     if(reset)state.discoverResults=null;
@@ -725,7 +732,7 @@ async function loadPopularShows(limit){
   await Promise.allSettled(base.map(async s=>{
     try{const d=await tmdbDetail(s.tmdbId);Object.assign(s,{nextAir:d.nextAir,nextEpLabel:d.nextEpLabel,backdrop:d.backdrop,episodes:d.episodes,status:d.status,network:d.network});}catch(e){}
   }));
-  base.forEach(s=>{state.tmdbCache[s.id]=s;});
+  base.forEach(s=>mergeTmdbCache(s.id,s));
   save("zc_tmdb_cache",state.tmdbCache);
   return base;
 }
@@ -733,7 +740,7 @@ function followShows(list){
   let added=0;
   list.forEach(s=>{
     if(!state.following[s.id]){state.following[s.id]={status:"watching",watched:0,addedAt:Date.now(),source:"tmdb"};added++;}
-    state.tmdbCache[s.id]=s;
+    mergeTmdbCache(s.id,s);
   });
   save("zc_following",state.following);save("zc_tmdb_cache",state.tmdbCache);
   return added;
@@ -882,7 +889,7 @@ function renderAnimeRec(){
 }
 function toggleAnimeRec(id){
   const s=state.animeRec.find(x=>x.id===id);
-  if(s&&!isFollowing(id)){state.tmdbCache[id]=s;save("zc_tmdb_cache",state.tmdbCache);}
+  if(s&&!isFollowing(id)){mergeTmdbCache(id,s);save("zc_tmdb_cache",state.tmdbCache);}
   toggleFollow(id);
 }
 function renderCountdown(){
@@ -941,7 +948,7 @@ async function ensureShowRegions(list){
   await Promise.allSettled(missing.map(async s=>{
     try{
       const d=await tmdbDetail(s.tmdbId||String(s.id).replace("tmdb-",""));
-      state.tmdbCache[s.id]=d;save("zc_tmdb_cache",state.tmdbCache);
+      mergeTmdbCache(s.id,d);save("zc_tmdb_cache",state.tmdbCache);
     }catch(e){/* 单部补全失败则本次会话不再重试，刷新页面后可再试 */}
     finally{regionPending.delete(s.id);}
   }));
@@ -1057,12 +1064,12 @@ function toggleFollow(id){
   }else{
     state.following[id]={status:"watching",watched:0,addedAt:Date.now(),source:id.startsWith("tmdb-")?"tmdb":"demo"};
     const found=(state.discoverResults||[]).find(s=>s.id===id);
-    if(found){state.tmdbCache[id]=found;}
+    if(found){mergeTmdbCache(id,found);}
     save("zc_following",state.following);
     if(found){save("zc_tmdb_cache",state.tmdbCache);}
     toast("已加入追剧","ok");
     if(id.startsWith("tmdb-")&&!(state.tmdbCache[id]&&state.tmdbCache[id].nextAir)){
-      tmdbDetail(id.replace("tmdb-","")).then(d=>{const old=state.tmdbCache[id]||{};const merged=Object.assign({},old,d);if(!d.nextAir&&old.nextAir)merged.nextAir=old.nextAir;if(!d.nextEpLabel&&old.nextEpLabel)merged.nextEpLabel=old.nextEpLabel;state.tmdbCache[id]=merged;save("zc_tmdb_cache",state.tmdbCache);renderAll();}).catch(()=>{});
+      tmdbDetail(id.replace("tmdb-","")).then(d=>{mergeTmdbCache(id,d);save("zc_tmdb_cache",state.tmdbCache);renderAll();}).catch(()=>{});
     }
   }
   renderAll();
