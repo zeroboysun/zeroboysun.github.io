@@ -156,6 +156,26 @@ header.top{position:sticky;top:0;z-index:50;background:rgba(13,16,23,.86);backdr
 .dp-name{font-size:14px;font-weight:800;color:var(--txt);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.7em}
 .dp-sub{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dp-sub .dp-ep{color:var(--pri2);font-weight:700;margin-right:5px}
+/* 国漫会员提前看卡片 */
+.vip-card{text-decoration:none;color:inherit}
+.vip-poster{display:flex;flex-direction:column;justify-content:space-between;padding:10px;gap:6px}
+.vip-poster::after{background:linear-gradient(180deg,rgba(0,0,0,.12) 0%,rgba(0,0,0,.05) 40%,rgba(0,0,0,.55) 100%)}
+.vip-top{display:flex;align-items:center;justify-content:space-between;gap:6px;position:relative;z-index:2}
+.vip-platform{font-size:10.5px;font-weight:800;color:#fff;background:rgba(0,0,0,.42);padding:3px 7px;border-radius:999px;backdrop-filter:blur(3px);white-space:nowrap}
+.vip-tier{font-size:10.5px;font-weight:900;color:#1a1206;background:linear-gradient(135deg,#ffe08a,#ffb347);padding:3px 7px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 8px rgba(255,179,71,.4)}
+.vip-ph{position:absolute;inset:0;display:grid;place-items:center;font-size:46px;font-weight:900;color:rgba(255,255,255,.92);text-shadow:0 4px 14px rgba(0,0,0,.45);z-index:1}
+.vip-bottom{position:relative;z-index:2;display:flex;flex-direction:column;gap:2px}
+.vip-time{font-size:12px;font-weight:800;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.7)}
+.vip-note{font-size:10.5px;color:rgba(255,255,255,.85);text-shadow:0 1px 3px rgba(0,0,0,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vip-list{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.vip-item{display:flex;align-items:center;gap:10px;padding:9px 11px;border:1px solid var(--line);border-radius:11px;background:var(--card2);font-size:13px}
+.vip-item .vip-dot{width:9px;height:9px;border-radius:50%;flex:0 0 auto}
+.vip-item .vip-info{flex:1;min-width:0}
+.vip-item .vip-title{font-weight:800;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vip-item .vip-meta{font-size:11.5px;color:var(--mut);margin-top:2px}
+.vip-del{flex:0 0 auto;border:none;background:rgba(248,113,113,.14);color:var(--red);font-size:12px;font-weight:700;padding:5px 10px;border-radius:8px;cursor:pointer}
+.vip-del:hover{background:rgba(248,113,113,.28)}
+.vip-empty{font-size:12.5px;color:var(--mut);padding:10px 2px;line-height:1.7}
 .dp-empty{padding:44px 12px;text-align:center;color:var(--mut);font-size:14px;background:rgba(255,255,255,.015);border:1px dashed var(--line);border-radius:14px;line-height:1.9}
 /* 侧栏倒计时 */
 .side{display:flex;flex-direction:column;gap:16px;position:sticky;top:74px}
@@ -429,6 +449,37 @@ footer.foot a{color:var(--sub)}
         </p>
       </div>
       <div class="panel">
+        <h3><span class="dot"></span>国漫会员提前看 · 腾讯 / 优酷 / 爱奇艺</h3>
+        <p class="hint" style="margin:0 0 12px">内置热门国漫的 VIP/SVIP 周更规则（来源平台频道页与官方追番日历，平台可能调整，以实际上线为准）；可手动添加你追的剧，按星期在日历当天显示「会员抢先」卡片，点击跳转平台搜索。数据仅存本浏览器。</p>
+        <div class="field">
+          <label>剧名</label>
+          <input type="text" id="vipTitle" placeholder="例如：仙逆 / 沧元图 / 师兄啊师兄">
+        </div>
+        <div class="field" style="display:flex;gap:10px;flex-wrap:wrap">
+          <select id="vipPlatform" style="flex:1;min-width:120px">
+            <option value="tencent">腾讯视频</option>
+            <option value="youku">优酷</option>
+            <option value="iqiyi">爱奇艺</option>
+          </select>
+          <select id="vipTier" style="flex:1;min-width:120px">
+            <option value="SVIP">SVIP 抢先</option>
+            <option value="VIP">VIP 更新</option>
+            <option value="超前点播">超前点播</option>
+          </select>
+          <select id="vipWeekday" style="flex:1;min-width:110px">
+            <option value="1">周一</option><option value="2">周二</option><option value="3">周三</option>
+            <option value="4">周四</option><option value="5">周五</option><option value="6">周六</option><option value="7">周日</option>
+          </select>
+          <input type="time" id="vipTime" value="10:00" style="flex:1;min-width:110px">
+        </div>
+        <div class="field">
+          <label>备注（可选）</label>
+          <input type="text" id="vipNote" placeholder="例如：SVIP 抢先 1 天 / 会员抢先看 2 集">
+        </div>
+        <button class="btn primary" id="addVipBtn">添加排期</button>
+        <div class="vip-list" id="vipList"></div>
+      </div>
+      <div class="panel">
         <h3><span class="dot"></span>本地数据</h3>
         <div class="kv"><span class="k">收藏 / 进度</span><span class="v" id="statFollow">0 部</span></div>
         <div class="kv"><span class="k">本地剧集缓存</span><span class="v" id="statCache">0 部</span></div>
@@ -507,7 +558,8 @@ const state={
   animeRec:[], animeRecLoaded:false, animeRecLoading:false,
   bgmCache:load("zc_bgm_cache",{}),
   bgmCalendar:null, bgmLoaded:false, bgmLoading:false,
-  mikanFeed:[], mikanCache:load("zc_mikan_cache",{}), mikanLoaded:false, mikanLoading:false, mikanFailAt:0
+  mikanFeed:[], mikanCache:load("zc_mikan_cache",{}), mikanLoaded:false, mikanLoading:false, mikanFailAt:0,
+  vipSchedule:load("zc_vip_schedule",[])   // 用户手动添加的国漫会员排期 [{id,title,platform,tier,weekday,time,note}]
 };
 // 首次使用：把示例剧默认加入追剧
 if(Object.keys(state.following).length===0){
@@ -794,6 +846,79 @@ async function loadMikanUpdates(){
   state.mikanLoading=false;
 }
 
+/* ================= 国漫会员提前看（腾讯/优酷/爱奇艺） ================= */
+const VIP_PLATFORMS={
+  tencent:{name:"腾讯视频",color:"#ff6022",search:q=>"https://v.qq.com/x/search/?q="+encodeURIComponent(q)},
+  youku:{name:"优酷",color:"#1ab7e6",search:q=>"https://so.youku.com/search_video/q_"+encodeURIComponent(q)},
+  iqiyi:{name:"爱奇艺",color:"#00be06",search:q=>"https://so.iqiyi.com/so/q_"+encodeURIComponent(q)}
+};
+// 内置热门国漫会员周更规则（来源：平台动漫频道页 / 官方微博追番日历，2026-12 核实；平台可能调整，以实际上线为准）
+// weekday: 1=周一 … 7=周日；tier: SVIP=抢先 / VIP=会员更新 / 超前点播
+const BUILTIN_VIP_SCHEDULE=[
+  {title:"仙逆",platform:"tencent",tier:"SVIP",weekday:7,time:"18:00",note:"SVIP 抢先 1 天",source:"腾讯视频频道页"},
+  {title:"仙逆",platform:"tencent",tier:"VIP",weekday:1,time:"10:00",note:"VIP 每周一更新",source:"腾讯视频频道页"},
+  {title:"遮天",platform:"tencent",tier:"SVIP",weekday:2,time:"18:00",note:"SVIP 抢先解锁",source:"遮天动画官微 2026-12"},
+  {title:"遮天",platform:"tencent",tier:"VIP",weekday:3,time:"10:00",note:"VIP 每周三更新",source:"遮天动画官微 2026-12"},
+  {title:"武动乾坤 第7季",platform:"tencent",tier:"SVIP",weekday:6,time:"18:00",note:"SVIP 周六更新",source:"腾讯视频频道页"},
+  {title:"武动乾坤 第7季",platform:"tencent",tier:"VIP",weekday:7,time:"10:00",note:"VIP 周日更新",source:"腾讯视频频道页"},
+  {title:"李熊猫",platform:"iqiyi",tier:"VIP",weekday:3,time:"09:00",note:"会员抢先看 2 集",source:"爱奇艺动漫页 2026-10"}
+];
+function vipWeekday(date){return (date.getDay()+6)%7+1;} // 周一=1 … 周日=7
+function vipItemsForDate(date){
+  const wd=vipWeekday(date);
+  const all=BUILTIN_VIP_SCHEDULE.map(it=>Object.assign({_builtin:true},it))
+    .concat((Array.isArray(state.vipSchedule)?state.vipSchedule:[]).map(it=>Object.assign({_builtin:false},it)));
+  return all.filter(it=>Number(it.weekday)===wd);
+}
+function vipDayCardHtml(it){
+  const p=VIP_PLATFORMS[it.platform]||VIP_PLATFORMS.tencent;
+  const tierLabel=it.tier==="SVIP"?"SVIP 抢先":(it.tier==="超前点播"?"超前点播":"VIP 更新");
+  const wdName=["周一","周二","周三","周四","周五","周六","周日"][Number(it.weekday)-1]||"";
+  const url=p.search(it.title);
+  const note=it.note||(it.tier==="SVIP"?"会员抢先看":"会员更新");
+  return '<a class="dp-card vip-card" href="'+url+'" target="_blank" rel="noopener" title="'+esc(it.title)+' · '+p.name+' '+esc(wdName)+' '+esc(it.time||"")+'">'
+    +'<div class="dp-poster vip-poster" style="background:linear-gradient(155deg,'+p.color+' 0%,#141826 78%)">'
+    +'<span class="vip-ph">'+esc(String(it.title).slice(0,1))+'</span>'
+    +'<div class="vip-top"><span class="vip-platform">'+p.name+'</span><span class="vip-tier">'+tierLabel+'</span></div>'
+    +'<div class="vip-bottom"><span class="vip-time">'+esc(wdName)+' '+esc(it.time||"")+'</span>'
+    +'<span class="vip-note">'+esc(note)+'</span></div>'
+    +'</div>'
+    +'<div class="dp-name">'+esc(it.title)+'</div>'
+    +'<div class="dp-sub"><span class="dp-ep" style="color:'+p.color+'">'+p.name+'</span>'+esc(tierLabel)+'</div>'
+    +'</a>';
+}
+function renderVipList(){
+  const box=$("#vipList");if(!box)return;
+  const list=Array.isArray(state.vipSchedule)?state.vipSchedule:[];
+  if(!list.length){box.innerHTML='<div class="vip-empty">还没有手动添加。上方内置了热门国漫规则；追其他剧可在此添加，按星期在日历显示。</div>';return;}
+  box.innerHTML=list.map(it=>{
+    const p=VIP_PLATFORMS[it.platform]||VIP_PLATFORMS.tencent;
+    const wd=["周一","周二","周三","周四","周五","周六","周日"][Number(it.weekday)-1]||"";
+    return '<div class="vip-item"><span class="vip-dot" style="background:'+p.color+'"></span>'
+      +'<div class="vip-info"><div class="vip-title">'+esc(it.title)+'</div>'
+      +'<div class="vip-meta">'+p.name+' · '+esc(it.tier||"VIP")+' · '+wd+' '+esc(it.time||"")+(it.note?' · '+esc(it.note):"")+'</div></div>'
+      +'<button class="vip-del" data-vip-del="'+esc(it.id)+'">删除</button></div>';
+  }).join("");
+  $$("#vipList [data-vip-del]").forEach(b=>b.addEventListener("click",()=>{
+    state.vipSchedule=state.vipSchedule.filter(x=>x.id!==b.dataset.vipDel);
+    save("zc_vip_schedule",state.vipSchedule);renderVipList();renderCalendar();toast("已删除该排期");
+  }));
+}
+function addVipSchedule(){
+  const title=($("#vipTitle").value||"").trim();
+  if(!title){toast("请填写剧名");return;}
+  const platform=$("#vipPlatform").value;
+  const tier=$("#vipTier").value;
+  const weekday=Number($("#vipWeekday").value);
+  const time=($("#vipTime").value||"10:00").trim();
+  const note=($("#vipNote").value||"").trim();
+  state.vipSchedule=Array.isArray(state.vipSchedule)?state.vipSchedule:[];
+  state.vipSchedule.push({id:"vip-"+Date.now(),title,platform,tier,weekday,time,note});
+  save("zc_vip_schedule",state.vipSchedule);
+  $("#vipTitle").value="";$("#vipNote").value="";
+  renderVipList();renderCalendar();toast("已添加，日历对应星期会显示");
+}
+
 /* ================= TMDB 接口 ================= */
 function tmdbUrl(path,params){
   const k=state.settings.tmdbKey;
@@ -1078,7 +1203,8 @@ function renderDayDetail(){
   const evs=eventsInRange(start,end).filter(e=>e.date===k);
   const bgmItems=bgmItemsForDate(sel);
   const mikanItems=mikanItemsForDate(sel);
-  const total=evs.length+bgmItems.length+mikanItems.length;
+  const vipItems=vipItemsForDate(sel);
+  const total=evs.length+bgmItems.length+mikanItems.length+vipItems.length;
   const isToday=k===dkey(new Date());
   const wdName=WEEK_CN[sel.getDay()];
   const loading=(state.bgmLoading&&!state.bgmCalendar)||(state.mikanLoading&&!state.mikanFeed.length);
@@ -1088,7 +1214,7 @@ function renderDayDetail(){
   if(!total){
     html+='<div class="dp-empty">'+(loading?'动漫更新加载中…':'这一天没有更新安排<br>点上方其他星期看看～')+'</div>';
   }else{
-    html+='<div class="dp-grid">'+evs.map(dayCardHtml).join("")+bgmItems.map(it=>bgmDayCardHtml(it,k)).join("")+mikanItems.map(it=>mikanDayCardHtml(it,k)).join("")+'</div>';
+    html+='<div class="dp-grid">'+evs.map(dayCardHtml).join("")+bgmItems.map(it=>bgmDayCardHtml(it,k)).join("")+mikanItems.map(it=>mikanDayCardHtml(it,k)).join("")+vipItems.map(it=>vipDayCardHtml(it)).join("")+'</div>';
   }
   box.innerHTML=html;
   $$("#dayDetail [data-show]").forEach(el=>el.addEventListener("click",()=>openShow(el.dataset.show)));
@@ -1392,6 +1518,7 @@ function renderSettings(){
   $("#statCache").textContent=Object.keys(state.tmdbCache).length+" 部";
   $("#statSource").textContent=state.settings.tmdbKey?"TMDB 已配置":"未配置 · 示例数据";
   updateSrcBadge();
+  renderVipList();
 }
 function updateSrcBadge(){
   const b=$("#srcBadge");
@@ -1409,6 +1536,7 @@ const _saveMikanProxy=()=>{const mp=$("#mikanProxy");if(!mp)return;state.setting
 const _clearMikanProxy=()=>{const mp=$("#mikanProxy");if(mp)mp.value="";state.settings.mikanProxy="";save("zc_settings",state.settings);toast("已清除自定义代理");};
 const _smb=$("#saveMikanProxyBtn");if(_smb)_smb.onclick=_saveMikanProxy;
 const _cmb=$("#clearMikanProxyBtn");if(_cmb)_cmb.onclick=_clearMikanProxy;
+const _addVip=$("#addVipBtn");if(_addVip)_addVip.onclick=addVipSchedule;
 $("#testKeyBtn").onclick=async()=>{
   const k=$("#tmdbKey").value.trim();
   if(!k){toast("请先粘贴 API Key","err");return;}
