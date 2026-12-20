@@ -867,7 +867,7 @@ const BUILTIN_VIP_SCHEDULE=[
   {title:"沧元图",platform:"youku",tier:"SVIP",weekday:5,time:"10:00",tag:"SVIP 抢先",note:"SVIP 周五抢先 · 次日周六 VIP 可看",cover:"https://lain.bgm.tv/pic/cover/l/a2/4a/575244_8OmeD.jpg",source:"沧元图官微 2026-12"},
   {title:"师兄啊师兄",platform:"youku",tier:"SVIP",weekday:3,time:"10:00",tag:"SVIP 抢先",note:"SVIP 周三抢先看",cover:"https://lain.bgm.tv/pic/cover/l/5a/af/497026_mpXsx.jpg",source:"玄机科技 2026-10"},
   // 爱奇艺 会员抢先
-  {title:"李熊猫",platform:"iqiyi",tier:"VIP",weekday:3,time:"09:00",tag:"会员抢先看",note:"会员抢先看 2 集",cover:"",source:"爱奇艺动漫页 2026-10"},
+  {title:"李熊猫",platform:"iqiyi",tier:"VIP",weekday:3,time:"09:00",tag:"会员抢先看",note:"会员抢先看 2 集",cover:"",noCover:true,source:"爱奇艺动漫页 2026-10"},
   // 哔哩哔哩 大会员抢先（B站独家国创；具体抢先权益以 B站播放页为准）
   {title:"牧神记",platform:"bilibili",tier:"SVIP",weekday:7,time:"11:00",tag:"大会员抢先",note:"B站独家 · 大会员抢先以播放页为准",cover:"https://lain.bgm.tv/pic/cover/l/a8/a9/456159_423P3.jpg",source:"哔哩哔哩国创 2026-12"},
   {title:"凡人修仙传 第五季",platform:"bilibili",tier:"SVIP",weekday:6,time:"11:00",tag:"大会员抢先",note:"B站独家 · 大会员抢先以播放页为准",cover:"https://lain.bgm.tv/pic/cover/l/ac/c9/607915_RBL8u.jpg",source:"哔哩哔哩国创 2026-12"},
@@ -908,10 +908,12 @@ function vipDayCardHtml(it){
   const url=p.search(it.title);
   const note=it.note||(it.tier==="SVIP"?"会员抢先看":"会员更新");
   const cached=vipCoverCache[it.title];
-  const cover=it.cover||(cached||"");
+  const cover=it.cover||(it.noCover?"":(cached||""));
   const img=cover
     ? '<img class="vip-img" src="'+esc(cover)+'" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">'
-    : '<img class="vip-img" data-vip-cover="'+esc(it.title)+'" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">';
+    : (it.noCover
+        ? ''
+        : '<img class="vip-img" data-vip-cover="'+esc(it.title)+'" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">');
   return '<a class="dp-card vip-card" data-vip-title="'+esc(it.title)+'" href="'+url+'" target="_blank" rel="noopener" title="'+esc(it.title)+' · '+p.name+' '+esc(wdName)+' '+esc(it.time||"")+'">'
     +'<div class="dp-poster vip-poster" style="background:linear-gradient(155deg,'+p.color+' 0%,#141826 78%)">'
     +img
@@ -924,6 +926,23 @@ function vipDayCardHtml(it){
     +'<div class="dp-sub"><span class="dp-ep" style="color:'+p.color+'">'+p.name+'</span>'+esc(tierLabel)+'</div>'
     +'</a>';
 }
+// 剧名归一化：去季数/标点/空白/英文大小写，用于严格比对
+function vipNormTitle(s){
+  return String(s||"").toLowerCase()
+    .replace(/第[一二三四五六七八九十百零\d]+[季部章话集]/g,"")
+    .replace(/[\s·:：、,，.!！?？\-_()（）\[\]【】"'“”]/g,"");
+}
+// 候选名与目标剧名是否同一部：归一化相等 / 双向完整包含 / 字符集合 Jaccard 足够高，避免“李熊猫”误配“熊猫和开心球”
+function vipTitleMatch(target,cand){
+  const a=vipNormTitle(target),b=vipNormTitle(cand);
+  if(!a||!b)return false;
+  if(a===b)return true;
+  if(a.length>=3&&b.length>=3&&(b.includes(a)||a.includes(b)))return true;
+  const sa=new Set(a.split("")),sb=new Set(b.split(""));
+  let inter=0;sa.forEach(ch=>{if(sb.has(ch))inter++;});
+  const union=sa.size+sb.size-inter;
+  return union>0&&inter/union>=0.6;
+}
 // 手动条目无内置封面时，按剧名走 Bangumi 搜索补海报（CORS 开放、无需 Key），结果缓存本地
 async function resolveVipCover(title){
   if(Object.prototype.hasOwnProperty.call(vipCoverCache,title))return vipCoverCache[title];
@@ -933,11 +952,18 @@ async function resolveVipCover(title){
     const j=await r.json();
     const list=j.list||j.results||[];
     if(!list.length)throw new Error("empty");
-    const key=title.replace(/第[一二三四五六七八九十\d]+季/g,"").replace(/[\s·:：]/g,"");
-    let best=list[0];
-    const hit=list.find(x=>{const cn=String(x.name_cn||"")+String(x.name||"");return cn.replace(/[\s·:：]/g,"").includes(key.slice(0,2));});
-    if(hit)best=hit;
-    const u=best&&best.images&&(best.images.large||best.images.common);
+    let best=null,bestScore=0;
+    list.forEach(x=>{
+      const names=[x.name_cn,x.name].filter(Boolean);
+      names.forEach(nm=>{
+        if(!vipTitleMatch(title,nm))return;
+        const a=vipNormTitle(title),b=vipNormTitle(nm);
+        const score=a===b?100:Math.min(a.length,b.length)/Math.max(a.length,b.length);
+        if(score>bestScore){bestScore=score;best=x;}
+      });
+    });
+    if(!best)throw new Error("no-match");
+    const u=best.images&&(best.images.large||best.images.common);
     const url=u?String(u).replace(/^http:\/\//,"https://"):"";
     vipCoverCache[title]=url;save("zc_vip_cover_cache",vipCoverCache);
     return url;
