@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>追剧日历 · zero008</title>
+<title>追剧日历</title>
 <style>
 :root{
   --bg:#0d1017; --bg2:#12161f; --card:#181e2b; --card2:#1e2534;
@@ -181,7 +181,7 @@ footer.foot a{color:var(--sub)}
   <div class="nav">
     <div class="logo">
       <span class="mark">📺</span>
-      <span>追剧日历<small>zero008 · 追更不迷路</small></span>
+      <span>追剧日历<small>追更不迷路</small></span>
     </div>
     <nav class="tabs" id="tabs">
       <button class="tab active" data-view="calendar">📅 日历</button>
@@ -303,7 +303,7 @@ footer.foot a{color:var(--sub)}
           1. 打开 <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">themoviedb.org/settings/api</a> 注册并申请「API Key (v3 auth)」，通常即时通过；<br>
           2. 粘贴到上方并保存，即可搜索全球剧集（含国产、日漫）并自动同步下一集更新；<br>
           3. Key 只存于当前浏览器 localStorage，不会上传到服务器或写入仓库。未配置时使用内置混合示例数据，功能可完整体验。<br>
-          4. 若搜索无结果，多为网络无法访问 api.themoviedb.org，请开启代理后重试。
+          4. 若搜索无结果，多为网络无法访问 api.tmdb.org，请开启代理后重试。
         </p>
       </div>
       <div class="panel">
@@ -374,7 +374,7 @@ const state={
   cursor:new Date(),
   following:load("zc_following",{}),   // {id:{status,watched,addedAt,source}}
   tmdbCache:load("zc_tmdb_cache",{}),   // {id:show}
-  settings:load("zc_settings",{tmdbKey:""}),
+  settings:load("zc_settings",{tmdbKey:"b8f01d513e6ec4aadd2b2f4b6e6a0fcb"}),
   discoverQuery:"", discoverGenre:"", discoverSort:"rating",
   followQuery:"", followGenre:"", followStatus:"",
   discoverResults:null, discoverLoading:false
@@ -451,7 +451,7 @@ function tmdbUrl(path,params){
   const k=state.settings.tmdbKey;
   const p=Object.assign({api_key:k,language:"zh-CN"},params||{});
   const qs=Object.keys(p).map(k=>encodeURIComponent(k)+"="+encodeURIComponent(p[k])).join("&");
-  return "https://api.themoviedb.org/3"+path+"?"+qs;
+  return "https://api.tmdb.org/3"+path+"?"+qs;
 }
 async function tmdbSearch(q){
   const r=await fetch(tmdbUrl("/search/tv",{query:q,include_adult:false}),{headers:{"Accept":"application/json"}});
@@ -462,7 +462,7 @@ async function tmdbSearch(q){
     id:"tmdb-"+t.id, tmdbId:t.id, title:t.name||t.original_name, orig:t.original_name,
     genre:(t.genre_ids&&t.genre_ids.length)?genreFromIds(t.genre_ids):"剧集",
     status:t.first_air_date?"连载中":"未开播", rating:t.vote_average?Math.round(t.vote_average*10)/10:0,
-    network:"TMDB", color:gradientFor(t.name||""), poster:t.poster_path?("https://image.tmdb.org/t/p/w342"+t.poster_path):null,
+    network:"TMDB", color:gradientFor(t.name||""), poster:t.poster_path?("https://images.tmdb.org/t/p/w342"+t.poster_path):null,
     overview:t.overview||"暂无简介。", firstAir:t.first_air_date, source:"tmdb"
   }));
 }
@@ -478,8 +478,8 @@ async function tmdbDetail(tmdbId){
     status:t.status==="Ended"?"已完结":(t.status==="Returning Series"?"连载中":"未开播"),
     rating:t.vote_average?Math.round(t.vote_average*10)/10:0,
     network:(t.networks&&t.networks[0])?t.networks[0].name:"TMDB",
-    color:gradientFor(t.name||""), poster:t.poster_path?("https://image.tmdb.org/t/p/w342"+t.poster_path):null,
-    backdrop:t.backdrop_path?("https://image.tmdb.org/t/p/w780"+t.backdrop_path):null,
+    color:gradientFor(t.name||""), poster:t.poster_path?("https://images.tmdb.org/t/p/w342"+t.poster_path):null,
+    backdrop:t.backdrop_path?("https://images.tmdb.org/t/p/w780"+t.backdrop_path):null,
     overview:t.overview||"暂无简介。", firstAir:t.first_air_date,
     nextAir:na?na.air_date+"T20:00:00":null,
     nextEpLabel:na?("S"+pad(na.season_number)+"E"+pad(na.episode_number)):"",
@@ -760,7 +760,7 @@ $("#testKeyBtn").onclick=async()=>{
   if(!k){toast("请先粘贴 API Key","err");return;}
   const btn=$("#testKeyBtn");btn.disabled=true;btn.textContent="测试中…";
   try{
-    const r=await fetch("https://api.themoviedb.org/3/configuration?api_key="+encodeURIComponent(k));
+    const r=await fetch("https://api.tmdb.org/3/configuration?api_key="+encodeURIComponent(k));
     if(r.ok){toast("连接成功，Key 有效","ok");}
     else if(r.status===401){toast("Key 无效或未激活","err");}
     else toast("连接失败 HTTP "+r.status,"err");
