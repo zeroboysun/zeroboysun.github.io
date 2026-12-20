@@ -125,6 +125,10 @@ header.top{position:sticky;top:0;z-index:50;background:rgba(13,16,23,.86);backdr
 .region-tab{padding:7px 18px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--mut);font-size:13px;cursor:pointer;transition:.15s;font-family:inherit}
 .region-tab:hover{color:var(--txt);border-color:var(--pri)}
 .region-tab.on{background:var(--pri);color:#fff;border-color:transparent;font-weight:600}
+.sub-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:-4px 0 14px}
+.sub-tab{padding:5px 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--mut);font-size:12px;cursor:pointer;transition:.15s;font-family:inherit}
+.sub-tab:hover{color:var(--txt);border-color:var(--pri)}
+.sub-tab.on{background:rgba(255,122,149,.16);color:var(--pri);border-color:var(--pri);font-weight:600}
 .load-more-wrap{grid-column:1/-1;text-align:center;margin-top:6px}
 .load-more-wrap .btn{min-width:170px}
 .search-box{flex:1;min-width:220px;position:relative}
@@ -281,6 +285,11 @@ footer.foot a{color:var(--sub)}
       <button class="region-tab" data-region="jp_kr" type="button">日韩剧</button>
       <button class="region-tab" data-region="anime" type="button">动漫</button>
     </div>
+    <div class="sub-tabs" id="animeSubTabs" style="display:none">
+      <button class="sub-tab on" data-sub="all" type="button">全部动漫</button>
+      <button class="sub-tab" data-sub="mainland" type="button">大陆动漫</button>
+      <button class="sub-tab" data-sub="japan" type="button">日本动漫</button>
+    </div>
     <div class="toolbar">
       <div class="search-box">
         <span class="ico">🔎</span>
@@ -396,7 +405,8 @@ const state={
   discoverQuery:"", discoverSort:"rating",
   followQuery:"", followGenre:"", followStatus:"",
   discoverResults:null, discoverLoading:false,
-  discoverRegion:"all", discoverPage:0, discoverTotalPages:1, discoverHasMore:false
+  discoverRegion:"all", discoverPage:0, discoverTotalPages:1, discoverHasMore:false,
+  animeSub:"all"
 };
 // 首次使用：把示例剧默认加入追剧
 if(Object.keys(state.following).length===0){
@@ -541,6 +551,12 @@ function regionFromCountries(cs){
 async function fetchRegionPage(region,page){
   let path,params;
   if(region==="all"){path="/trending/tv/week";params={page:page};}
+  else if(region==="anime"){
+    path="/discover/tv";
+    const sub=state.animeSub||"all";
+    const country=sub==="mainland"?"CN":(sub==="japan"?"JP":"CN|JP");
+    params={page:page,sort_by:"popularity.desc",include_adult:false,with_origin_country:country,with_genres:"16"};
+  }
   else{const c=REGION_PARAMS[region];path=c.path;params=Object.assign({page:page,sort_by:"popularity.desc",include_adult:false},c.params);}
   const r=await fetch(tmdbUrl(path,params),{headers:{"Accept":"application/json"}});
   if(r.status===401)throw new Error("KEY_INVALID");
@@ -551,13 +567,24 @@ async function fetchRegionPage(region,page){
   items=items.filter(t=>{const g=t.genre_ids||[];return !g.includes(10764)&&!g.includes(10767)&&!g.includes(10763);});
   if(region==="all")items=items.slice(0,20);
   const label=REGION_LABEL[region]||"全部热门";
-  const list=items.map(t=>({
+  const animeSub=state.animeSub||"all";
+  const list=items.map(t=>{
+    let regionLabel;
+    if(region==="all")regionLabel=regionFromCountries(t.origin_country);
+    else if(region==="anime"){
+      if(animeSub==="mainland")regionLabel="大陆动漫";
+      else if(animeSub==="japan")regionLabel="日本动漫";
+      else regionLabel=(t.origin_country||[]).includes("CN")?"大陆动漫":"日本动漫";
+    }
+    else regionLabel=label;
+    return {
     id:"tmdb-"+t.id, tmdbId:t.id, title:t.name||t.original_name, orig:t.original_name,
-    genre:genreFromIds(t.genre_ids||[]), genreIds:t.genre_ids||[], region:region==="all"?regionFromCountries(t.origin_country):label, status:"连载中",
+    genre:genreFromIds(t.genre_ids||[]), genreIds:t.genre_ids||[], region:regionLabel, status:"连载中",
     rating:t.vote_average?Math.round(t.vote_average*10)/10:0, network:"TMDB",
     color:gradientFor(t.name||""), poster:t.poster_path?("https://images.tmdb.org/t/p/w342"+t.poster_path):null,
     overview:t.overview||"暂无简介。", firstAir:t.first_air_date, source:"tmdb"
-  }));
+    };
+  });
   return {list,page:j.page||page,totalPages:j.total_pages||1};
 }
 async function loadRegionPage(region,page,reset){
@@ -580,6 +607,11 @@ async function selectRegion(region){
   state.discoverRegion=region;state.discoverPage=0;state.discoverHasMore=false;state.discoverResults=null;
   state.discoverQuery="";$("#discoverSearch").value="";
   $$("#regionTabs .region-tab").forEach(b=>b.classList.toggle("on",b.dataset.region===region));
+  const subWrap=$("#animeSubTabs");
+  if(subWrap){
+    subWrap.style.display=(region==="anime")?"flex":"none";
+    $$("#animeSubTabs .sub-tab").forEach(b=>b.classList.toggle("on",b.dataset.sub===(state.animeSub||"all")));
+  }
   if(!state.settings.tmdbKey){toast("请先在「设置」配置 TMDB Key","err");renderDiscover();return;}
   await loadRegionPage(region,1,true);
 }
@@ -808,6 +840,11 @@ function renderDiscover(){
     bindCardEvents(grid);
   }
   $$("#regionTabs .region-tab").forEach(b=>b.classList.toggle("on",b.dataset.region===state.discoverRegion));
+  const subWrap=$("#animeSubTabs");
+  if(subWrap){
+    subWrap.style.display=(state.discoverRegion==="anime")?"flex":"none";
+    $$("#animeSubTabs .sub-tab").forEach(b=>b.classList.toggle("on",b.dataset.sub===(state.animeSub||"all")));
+  }
   const wrap=$("#loadMoreWrap");
   if(wrap){
     const showMore=!!(state.discoverHasMore&&!state.discoverQuery);
@@ -992,6 +1029,11 @@ $("#followGenre").onchange=e=>{state.followGenre=e.target.value;renderFollowing(
 $("#followStatus").onchange=e=>{state.followStatus=e.target.value;renderFollowing();};
 $("#discoverSort").onchange=e=>{state.discoverSort=e.target.value;renderDiscover();};
 $$("#regionTabs .region-tab").forEach(b=>b.addEventListener("click",()=>selectRegion(b.dataset.region)));
+$$("#animeSubTabs .sub-tab").forEach(b=>b.addEventListener("click",()=>{
+  state.animeSub=b.dataset.sub;
+  $$("#animeSubTabs .sub-tab").forEach(x=>x.classList.toggle("on",x===b));
+  selectRegion("anime");
+}));
 $("#loadMoreBtn").addEventListener("click",loadMoreRegion);
 const doDiscover=debounce(async()=>{
   const q=$("#discoverSearch").value.trim();state.discoverQuery=q;
