@@ -1,1 +1,150 @@
-<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>zero008</title></head><body style="font-family:sans-serif;text-align:center;padding:80px;"><h1>你好，zero008.loc.cc</h1><p>网站已成功部署到 GitHub Pages。</p></body></html>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>zero008 · 个人主页</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  :root {
+    --bg: #0b1020;
+    --card: rgba(255,255,255,0.06);
+    --line: rgba(255,255,255,0.12);
+    --txt: #e8edf7;
+    --sub: #9aa7c2;
+    --accent: #4f8cff;
+    --accent2: #7c5cff;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: radial-gradient(1200px 600px at 80% -10%, #1b2a55 0%, transparent 55%),
+                radial-gradient(900px 500px at -10% 110%, #2a1b55 0%, transparent 55%),
+                var(--bg);
+    color: var(--txt);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 18px;
+    line-height: 1.6;
+  }
+  .wrap { width: 100%; max-width: 880px; }
+  .hero {
+    text-align: center;
+    padding: 48px 28px 40px;
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    backdrop-filter: blur(10px);
+    animation: rise .7s ease both;
+  }
+  .avatar {
+    width: 96px; height: 96px; margin: 0 auto 20px;
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 42px; font-weight: 700; color: #fff;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    box-shadow: 0 12px 34px rgba(79,140,255,.35);
+  }
+  h1 { font-size: 34px; letter-spacing: .5px; margin-bottom: 8px; }
+  .domain {
+    display: inline-block;
+    color: var(--accent);
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 14px;
+    text-decoration: none;
+  }
+  .domain:hover { text-decoration: underline; }
+  .lead { color: var(--sub); max-width: 560px; margin: 0 auto 26px; font-size: 16px; }
+  .btns { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+  .btn {
+    display: inline-block;
+    padding: 12px 26px;
+    border-radius: 999px;
+    font-size: 15px; font-weight: 600;
+    text-decoration: none;
+    transition: transform .15s ease, box-shadow .15s ease;
+  }
+  .btn-primary {
+    color: #fff;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    box-shadow: 0 10px 26px rgba(79,140,255,.32);
+  }
+  .btn-ghost {
+    color: var(--txt);
+    border: 1px solid var(--line);
+    background: rgba(255,255,255,.04);
+  }
+  .btn:hover { transform: translateY(-2px); }
+  .cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 16px;
+    margin-top: 22px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 22px 20px;
+    animation: rise .7s ease both;
+  }
+  .card:nth-child(2) { animation-delay: .08s; }
+  .card:nth-child(3) { animation-delay: .16s; }
+  .card .ico { font-size: 24px; margin-bottom: 10px; }
+  .card h3 { font-size: 17px; margin-bottom: 6px; }
+  .card p { color: var(--sub); font-size: 14px; }
+  footer {
+    text-align: center;
+    color: var(--sub);
+    font-size: 13px;
+    margin-top: 26px;
+  }
+  @keyframes rise {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @media (max-width: 520px) {
+    h1 { font-size: 27px; }
+    .hero { padding: 38px 20px 32px; }
+  }
+</style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="hero">
+      <div class="avatar">Z</div>
+      <h1>你好，我是 zero008</h1>
+      <a class="domain" href="http://zero008.loc.cc/">zero008.loc.cc</a>
+      <p class="lead">这是我的个人小站，由 GitHub Pages 免费托管，绑定自定义域名，无需服务器。欢迎来访，也欢迎在 GitHub 上找到我。</p>
+      <div class="btns">
+        <a class="btn btn-primary" href="https://github.com/zeroboysun" target="_blank" rel="noopener">访问 GitHub</a>
+        <a class="btn btn-ghost" href="http://zero008.loc.cc/">回到首页</a>
+      </div>
+    </section>
+
+    <section class="cards">
+      <div class="card">
+        <div class="ico">🚀</div>
+        <h3>免费托管</h3>
+        <p>基于 GitHub Pages，静态页面直接发布，零服务器成本。</p>
+      </div>
+      <div class="card">
+        <div class="ico">🌐</div>
+        <h3>自定义域名</h3>
+        <p>通过 Yunamo DNS 与 CNAME 文件绑定 zero008.loc.cc。</p>
+      </div>
+      <div class="card">
+        <div class="ico">🔒</div>
+        <h3>HTTPS 加密</h3>
+        <p>证书由 GitHub 自动签发，开启强制 HTTPS 后更安全。</p>
+      </div>
+    </section>
+
+    <footer>
+      © 2026 zero008 · Powered by GitHub Pages
+    </footer>
+  </main>
+</body>
+</html>
