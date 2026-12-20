@@ -414,6 +414,21 @@ footer.foot a{color:var(--sub)}
         </p>
       </div>
       <div class="panel">
+        <h3><span class="dot"></span>动漫更新源 · 蜜柑计划（可选）</h3>
+        <div class="field">
+          <label>蜜柑 CORS 代理前缀（留空则用内置公共代理）</label>
+          <input type="text" id="mikanProxy" placeholder="例如 https://你的代理/?url=  （需以 url= / quest= 等参数结尾）">
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn primary" id="saveMikanProxyBtn">保存代理</button>
+          <button class="btn ghost" id="clearMikanProxyBtn">清除</button>
+        </div>
+        <p class="hint" style="margin-top:12px">
+          蜜柑计划（mikanime.tv）提供动漫每日更新与封面；浏览器直连受跨域限制，默认经公共代理读取首页更新列表，封面图片可直接加载。<br>
+          若公共代理不稳定，可在自己的 NAS / 服务器跑一个 CORS 代理，把前缀填到上方（仅保存在本浏览器）。
+        </p>
+      </div>
+      <div class="panel">
         <h3><span class="dot"></span>本地数据</h3>
         <div class="kv"><span class="k">收藏 / 进度</span><span class="v" id="statFollow">0 部</span></div>
         <div class="kv"><span class="k">本地剧集缓存</span><span class="v" id="statCache">0 部</span></div>
@@ -491,7 +506,8 @@ const state={
   animeSub:"all",
   animeRec:[], animeRecLoaded:false, animeRecLoading:false,
   bgmCache:load("zc_bgm_cache",{}),
-  bgmCalendar:null, bgmLoaded:false, bgmLoading:false
+  bgmCalendar:null, bgmLoaded:false, bgmLoading:false,
+  mikanFeed:[], mikanCache:load("zc_mikan_cache",{}), mikanLoaded:false, mikanLoading:false, mikanFailAt:0
 };
 // 首次使用：把示例剧默认加入追剧
 if(Object.keys(state.following).length===0){
@@ -503,6 +519,7 @@ function allShows(){
   DEMO.forEach(s=>map[s.id]=s);
   Object.values(state.tmdbCache).forEach(s=>map[s.id]=s);
   Object.values(state.bgmCache||{}).forEach(s=>map[s.id]=s);
+  Object.values(state.mikanCache||{}).forEach(s=>map[s.id]=s);
   return Object.values(map);
 }
 function getShow(id){return allShows().find(s=>s.id===id);}
@@ -544,6 +561,7 @@ function eventsInRange(start,end){
     if(!isFollowing(s.id))return;
     if(s.source==="tmdb")evs.push(...tmdbEvents(s,start,end));
     else if(s.source==="bangumi")return; // Bangumi 按星期在当天网格直接展示，不生成单集事件
+    else if(s.source==="mikan")return; // 蜜柑按实际发布日期在当天网格直接展示，不生成单集事件
     else evs.push(...demoEvents(s,start,end));
   });
   return evs.sort((a,b)=>a.dt-b.dt);
@@ -551,6 +569,7 @@ function eventsInRange(start,end){
 function nextAirOf(show){
   if(show.source==="tmdb"){return show.nextAir?new Date(show.nextAir):null;}
   if(show.source==="bangumi"){return null;} // Bangumi 按星期放送，不估算具体时刻，避免错误倒计时
+  if(show.source==="mikan"){return null;} // 蜜柑按实际发布日期展示，不估算倒计时
   const now=new Date();
   for(let i=0;i<14;i++){
     const d=addDays(now,i);
@@ -615,6 +634,117 @@ async function loadBgmCalendar(){
     }
   }catch(e){/* 失败时保留缓存或空态 */}
   state.bgmLoading=false;
+}
+
+/* ================= 蜜柑计划 mikanime.tv 动漫更新源 ================= */
+function decodeEntities(s){
+  return String(s||"")
+    .replace(/&#x([0-9a-fA-F]+);/g,(_,h)=>String.fromCodePoint(parseInt(h,16)))
+    .replace(/&#(\d+);/g,(_,d)=>String.fromCodePoint(Number(d)))
+    .replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">")
+    .replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&nbsp;/g," ");
+}
+function mikanNormDate(s){
+  const m=String(s||"").match(/(\d{4})\D+(\d{1,2})\D+(\d{1,2})/);
+  if(!m)return"";
+  return m[1]+"-"+pad(Number(m[2]))+"-"+pad(Number(m[3]));
+}
+// 解析蜜柑首页“最近更新番组”卡片：data-bangumiid / data-src 封面 / date-text 更新日期 / an-text 番名
+function parseMikanHome(html){
+  const out=[];const seen=new Set();
+  const lis=String(html||"").match(/<li\b[\s\S]*?<\/li>/g)||[];
+  for(const li of lis){
+    const mb=li.match(/data-bangumiid="(\d+)"/);if(!mb)continue;
+    const id=mb[1];if(seen.has(id))continue;
+    const mc=li.match(/data-src="([^"]+)"/);
+    const md=li.match(/class="date-text"[^>]*>([^<]+)</);
+    const ma=li.match(/class="an-text"[^>]*title="([^"]+)"/)||li.match(/class="an-text"[^>]*>([\s\S]*?)<\/a>/);
+    const date=mikanNormDate(md?md[1]:"");
+    if(!date)continue; // 过滤“此番组下暂无作品”等无日期项
+    let cover=mc?mc[1]:"";
+    if(cover.startsWith("//"))cover="https:"+cover;
+    else if(cover.startsWith("/"))cover="https://mikanime.tv"+cover;
+    const title=decodeEntities(ma?ma[1]:"").replace(/<[^>]+>/g,"").trim();
+    if(!title)continue;
+    seen.add(id);
+    out.push({id,title,cover,date,url:"https://mikanime.tv/Home/Bangumi/"+id});
+  }
+  return out;
+}
+// 经 CORS 代理拉取蜜柑首页；自定义代理优先，内置公共代理依次兜底
+async function fetchMikanHome(){
+  const target="https://mikanime.tv/";
+  const list=[];
+  const custom=(state.settings.mikanProxy||"").trim();
+  if(custom)list.push({name:"custom",build:u=>custom+encodeURIComponent(u),json:false});
+  list.push(
+    {name:"allorigins-raw",build:u=>"https://api.allorigins.win/raw?url="+encodeURIComponent(u),json:false},
+    {name:"allorigins-get",build:u=>"https://api.allorigins.win/get?url="+encodeURIComponent(u),json:true},
+    {name:"codetabs",build:u=>"https://api.codetabs.com/v1/proxy?quest="+encodeURIComponent(u),json:false},
+    {name:"cors-eu",build:u=>"https://cors.eu.org/"+u,json:false}
+  );
+  let last="";
+  for(const p of list){
+    try{
+      const ctrl=new AbortController();const to=setTimeout(()=>ctrl.abort(),20000);
+      const r=await fetch(p.build(target),{signal:ctrl.signal,headers:{"Accept":"text/html,application/json,*/*"}});
+      clearTimeout(to);
+      if(!r.ok){last=p.name+" HTTP"+r.status;continue;}
+      let txt;
+      if(p.json){const j=await r.json();txt=j&&j.contents;}else txt=await r.text();
+      if(txt&&txt.indexOf("js-expand_bangumi")>=0)return txt;
+      last=p.name+" 无有效标记";
+    }catch(e){last=p.name+" "+(e&&e.name==="AbortError"?"超时":(e&&e.message||e));}
+  }
+  throw new Error(last||"代理全部失败");
+}
+function mikanItemsForDate(date){
+  if(!Array.isArray(state.mikanFeed))return[];
+  const k=dkey(date);
+  return state.mikanFeed.filter(it=>it.date===k);
+}
+function mikanToShow(it){
+  return {
+    id:"mikan-"+it.id, mikanId:it.id, title:it.title, orig:"",
+    genre:"动画", genreIds:[16], region:"动漫", source:"mikan", network:"蜜柑计划",
+    status:"连载中", rating:0, color:gradientFor(it.title||"mikan"),
+    poster:it.cover||null, backdrop:null,
+    overview:"来自蜜柑计划的动漫更新，点击封面前往蜜柑查看详情与下载。",
+    firstAir:it.date||"", url:it.url||("https://mikanime.tv/Home/Bangumi/"+it.id), episodes:0
+  };
+}
+function mikanDayCardHtml(it,dateKey){
+  const id="mikan-"+it.id;
+  const followed=isFollowing(id);
+  const title=it.title||"未命名";
+  const ds=String(dateKey||"").replace(/-/g,"/");
+  const sub='<span class="dp-ep">蜜柑</span>'+esc(ds)+" 更新";
+  return '<div class="dp-card'+(followed?' followed':'')+'" data-show="'+id+'" title="'+esc(title)+'">'
+    +'<div class="dp-poster">'+(it.cover?'<img src="'+it.cover+'" loading="lazy" onerror="this.style.display=\'none\'">':'<span class="dp-ph">'+esc(title.slice(0,1))+'</span>')
+    +'<span class="dp-star" data-follow="'+id+'" title="'+(followed?'点击移出追剧':'点击加入追剧')+'">★</span></div>'
+    +'<div class="dp-name">'+esc(title)+'</div>'
+    +'<div class="dp-sub">'+sub+'</div></div>';
+}
+async function loadMikanUpdates(){
+  if(state.mikanLoading)return;
+  if(state.mikanLoaded)return;
+  if(!state.mikanFeed.length){
+    const c=load("zc_mikan_feed",null);
+    if(c&&Array.isArray(c.list)&&c.list.length){state.mikanFeed=c.list;state.mikanLoaded=true;renderCalendar();}
+  }
+  if(!state.mikanLoaded&&state.mikanFailAt&&Date.now()-state.mikanFailAt<60000)return; // 失败节流
+  state.mikanLoading=true;
+  if(!state.mikanFeed.length)renderCalendar();
+  try{
+    const html=await fetchMikanHome();
+    const list=parseMikanHome(html);
+    if(list.length){
+      state.mikanFeed=list;state.mikanLoaded=true;
+      save("zc_mikan_feed",{ts:Date.now(),list});
+      renderCalendar();
+    }else{state.mikanFailAt=Date.now();}
+  }catch(e){state.mikanFailAt=Date.now();}
+  state.mikanLoading=false;
 }
 
 /* ================= TMDB 接口 ================= */
@@ -880,7 +1010,7 @@ function renderCalendar(){
   body.innerHTML=html;
   $$("#calBody .wt-tab").forEach(tab=>tab.addEventListener("click",()=>selectDay(tab.dataset.date)));
   renderDayDetail();
-  renderCountdown();renderToday();loadAnimeRec();loadBgmCalendar();
+  renderCountdown();renderToday();loadAnimeRec();loadBgmCalendar();loadMikanUpdates();
 }
 // 选中某一天：切换顶部星期 Tab + 下方展示当天全部更新海报
 function selectDay(k){
@@ -900,16 +1030,18 @@ function renderDayDetail(){
   const end=addDays(start,1);
   const evs=eventsInRange(start,end).filter(e=>e.date===k);
   const bgmItems=bgmItemsForDate(sel);
-  const total=evs.length+bgmItems.length;
+  const mikanItems=mikanItemsForDate(sel);
+  const total=evs.length+bgmItems.length+mikanItems.length;
   const isToday=k===dkey(new Date());
   const wdName=WEEK_CN[sel.getDay()];
-  const countLabel=total?total+" 部":(state.bgmLoading?"加载中…":"暂无更新");
+  const loading=(state.bgmLoading&&!state.bgmCalendar)||(state.mikanLoading&&!state.mikanFeed.length);
+  const countLabel=total?total+" 部":(loading?"加载中…":"暂无更新");
   let html='<div class="dp-head"><span class="dp-wd">'+wdName+(isToday?' · 今':'')+'</span>'
     +'<span class="dp-count">'+countLabel+'</span></div>';
   if(!total){
-    html+='<div class="dp-empty">'+(state.bgmLoading&&!state.bgmCalendar?'动漫更新加载中…':'这一天没有更新安排<br>点上方其他星期看看～')+'</div>';
+    html+='<div class="dp-empty">'+(loading?'动漫更新加载中…':'这一天没有更新安排<br>点上方其他星期看看～')+'</div>';
   }else{
-    html+='<div class="dp-grid">'+evs.map(dayCardHtml).join("")+bgmItems.map(it=>bgmDayCardHtml(it,k)).join("")+'</div>';
+    html+='<div class="dp-grid">'+evs.map(dayCardHtml).join("")+bgmItems.map(it=>bgmDayCardHtml(it,k)).join("")+mikanItems.map(it=>mikanDayCardHtml(it,k)).join("")+'</div>';
   }
   box.innerHTML=html;
   $$("#dayDetail [data-show]").forEach(el=>el.addEventListener("click",()=>openShow(el.dataset.show)));
@@ -1124,15 +1256,21 @@ function toggleFollow(id){
     delete state.following[id];save("zc_following",state.following);
     toast("已移出追剧");
   }else{
-    const src=id.startsWith("bgm-")?"bangumi":(id.startsWith("tmdb-")?"tmdb":"demo");
+    const src=id.startsWith("bgm-")?"bangumi":(id.startsWith("mikan-")?"mikan":(id.startsWith("tmdb-")?"tmdb":"demo"));
     state.following[id]={status:"watching",watched:0,addedAt:Date.now(),source:src};
     let found=(state.discoverResults||[]).find(s=>s.id===id);
     if(!found&&id.startsWith("bgm-")){
       const bid=Number(id.replace("bgm-",""));
       (state.bgmCalendar||[]).forEach(g=>(g.items||[]).forEach(it=>{if(it.id===bid)found=bgmToShow(it);}));
     }
+    if(!found&&id.startsWith("mikan-")){
+      const mid=id.replace("mikan-","");
+      const it=(state.mikanFeed||[]).find(x=>String(x.id)===mid);
+      if(it)found=mikanToShow(it);
+    }
     if(found){
       if(id.startsWith("bgm-")){state.bgmCache[id]=found;save("zc_bgm_cache",state.bgmCache);}
+      else if(id.startsWith("mikan-")){state.mikanCache[id]=found;save("zc_mikan_cache",state.mikanCache);}
       else{mergeTmdbCache(id,found);save("zc_tmdb_cache",state.tmdbCache);}
     }
     save("zc_following",state.following);
@@ -1146,6 +1284,13 @@ function toggleFollow(id){
 
 /* ================= 详情弹窗 ================= */
 function openShow(id){
+  if(id.startsWith("mikan-")){
+    const mid=id.replace("mikan-","");
+    const it=(state.mikanFeed||[]).find(x=>String(x.id)===mid);
+    const url=(it&&it.url)||("https://mikanime.tv/Home/Bangumi/"+mid);
+    if(url)window.open(url,"_blank","noopener");
+    return;
+  }
   if(id.startsWith("bgm-")){
     const b=getShow(id);let url=b&&b.url;
     if(!url){const bid=Number(id.replace("bgm-",""));(state.bgmCalendar||[]).forEach(g=>(g.items||[]).forEach(it=>{if(it.id===bid)url=it.url;}));}
@@ -1195,6 +1340,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal();});
 /* ================= 设置 ================= */
 function renderSettings(){
   $("#tmdbKey").value=state.settings.tmdbKey||"";
+  const mp=$("#mikanProxy");if(mp)mp.value=state.settings.mikanProxy||"";
   $("#statFollow").textContent=Object.keys(state.following).length+" 部";
   $("#statCache").textContent=Object.keys(state.tmdbCache).length+" 部";
   $("#statSource").textContent=state.settings.tmdbKey?"TMDB 已配置":"未配置 · 示例数据";
@@ -1212,6 +1358,10 @@ $("#saveKeyBtn").onclick=()=>{
   if(k){syncTmdbFollowing().then(()=>renderAll());}
 };
 $("#clearKeyBtn").onclick=()=>{$("#tmdbKey").value="";state.settings.tmdbKey="";save("zc_settings",state.settings);updateSrcBadge();toast("已清除 Key");};
+const _saveMikanProxy=()=>{const mp=$("#mikanProxy");if(!mp)return;state.settings.mikanProxy=mp.value.trim();save("zc_settings",state.settings);toast(state.settings.mikanProxy?"蜜柑代理已保存":"已改用内置公共代理","ok");};
+const _clearMikanProxy=()=>{const mp=$("#mikanProxy");if(mp)mp.value="";state.settings.mikanProxy="";save("zc_settings",state.settings);toast("已清除自定义代理");};
+const _smb=$("#saveMikanProxyBtn");if(_smb)_smb.onclick=_saveMikanProxy;
+const _cmb=$("#clearMikanProxyBtn");if(_cmb)_cmb.onclick=_clearMikanProxy;
 $("#testKeyBtn").onclick=async()=>{
   const k=$("#tmdbKey").value.trim();
   if(!k){toast("请先粘贴 API Key","err");return;}
@@ -1292,7 +1442,7 @@ $("#discoverSort").onchange=e=>{state.discoverSort=e.target.value;renderDiscover
 $$("#regionTabs .region-tab").forEach(b=>b.addEventListener("click",()=>selectRegion(b.dataset.region)));
 $$("#animeSubTabs .sub-tab").forEach(b=>b.addEventListener("click",()=>{
   state.animeSub=b.dataset.sub;
-  $$("#animeSubTabs .sub-tab").forEach(x=>x.classList.toggle("on",x===b));
+$$("#animeSubTabs .sub-tab").forEach(x=>x.classList.toggle("on",x===b));
   selectRegion("anime");
 }));
 $("#loadMoreBtn").addEventListener("click",loadMoreRegion);
