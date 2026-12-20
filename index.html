@@ -115,6 +115,20 @@ header.top{position:sticky;top:0;z-index:50;background:rgba(13,16,23,.86);backdr
 .wev-dot{width:6px;height:6px;border-radius:50%;background:var(--pri);box-shadow:0 0 6px var(--pri);flex:0 0 auto}
 .wev-title{font-size:12px;font-weight:800;color:#fff;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 4px #000}
 .wev-meta{font-size:10px;color:rgba(237,237,246,.8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 3px #000}
+/* 周列可点选 + 当日详情区 */
+.week-col{cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .15s}
+.week-col:hover{border-color:rgba(255,91,110,.55);transform:translateY(-1px)}
+.week-col.selected{border-color:var(--pri);box-shadow:inset 0 0 0 1px rgba(255,91,110,.45),0 10px 26px rgba(255,91,110,.14)}
+.week-col.selected .wd b{background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;border-color:transparent;box-shadow:0 4px 12px rgba(255,91,110,.45)}
+.week-col.selected .wd .wd-name{color:var(--pri)}
+.day-detail{margin-top:14px;background:linear-gradient(180deg,var(--card),var(--card2));border:1px solid var(--line);border-radius:16px;padding:14px 16px 16px}
+.dd-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.dd-title{font-size:15px;font-weight:800;color:var(--txt);display:flex;align-items:center;gap:8px}
+.dd-title::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--pri);box-shadow:0 0 8px var(--pri);flex:0 0 auto}
+.dd-count{font-size:12px;color:var(--sub);font-weight:600}
+.dd-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:14px}
+.dd-grid .wev{box-shadow:0 6px 16px rgba(0,0,0,.28)}
+.dd-empty{padding:26px 10px;text-align:center;color:var(--mut);font-size:13px;background:rgba(255,255,255,.015);border:1px dashed var(--line);border-radius:12px}
 /* 侧栏倒计时 */
 .side{display:flex;flex-direction:column;gap:16px;position:sticky;top:74px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:15px;box-shadow:var(--shadow)}
@@ -219,7 +233,7 @@ footer.foot a{color:var(--sub)}
   .side{grid-template-columns:1fr}
   .show-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
   .poster{height:200px;font-size:44px}
-  .week-col{min-height:300px;padding:6px}.week-col .wd b{font-size:14px}.wev-cover{aspect-ratio:2/3}.wev-title{font-size:11px}.wev-info{padding:16px 7px 7px}
+  .week-col{min-height:300px;padding:6px}.week-col .wd b{font-size:14px}.wev-cover{aspect-ratio:2/3}.wev-title{font-size:11px}.wev-info{padding:16px 7px 7px}.dd-grid{grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:10px}.day-detail{padding:12px}
   .modal-mask{padding:18px 10px}.modal-hero{height:160px}
 }
 </style>
@@ -262,6 +276,7 @@ footer.foot a{color:var(--sub)}
           </div>
         </div>
         <div id="calBody"></div>
+        <div id="dayDetail" class="day-detail"></div>
       </div>
       <aside class="side">
         <div class="panel">
@@ -434,6 +449,7 @@ const state={
   view:"calendar",
   calMode:"week",
   cursor:new Date(),
+  selectedDate:new Date(),
   following:load("zc_following",{}),   // {id:{status,watched,addedAt,source}}
   tmdbCache:load("zc_tmdb_cache",{}),   // {id:show}
   settings:load("zc_settings",{tmdbKey:""}),
@@ -712,40 +728,75 @@ function weekRangeLabel(a,b){
   }
   return a.getFullYear()+"年"+md(a)+" - "+b.getFullYear()+"年"+md(b);
 }
+// 周视图 / 当日详情共用的竖向海报事件卡
+function eventCardHtml(e){
+  const s=getShow(e.showId);const followed=isFollowing(e.showId);
+  const poster=(s&&s.poster)?'<img src="'+s.poster+'" loading="lazy" onerror="this.style.display=\'none\'">':'<span class="wev-ph" style="background:'+(s?s.color:gradientFor(e.title))+'">'+esc((s?s.title:e.title).slice(0,1))+'</span>';
+  return '<div class="wev'+(followed?' followed':'')+'" data-show="'+e.showId+'" title="'+esc(e.title)+'">'
+    +'<span class="wev-cover" data-follow="'+e.showId+'" title="'+(followed?'点击移出追剧':'点击加入追剧')+'">'+poster+'<span class="wev-star">★</span></span>'
+    +'<span class="wev-info">'
+    +'<span class="wev-time"><span class="wev-dot"></span>'+e.time+(e.epLabel?' · '+esc(e.epLabel):'')+'</span>'
+    +'<span class="wev-title">'+esc(e.title)+'</span>'
+    +(s&&s.genre?'<span class="wev-meta">'+esc(s.genre)+(s.network?' · '+esc(s.network):'')+'</span>':'')
+    +'</span></div>';
+}
 function renderCalendar(){
   const anchor=new Date(state.cursor);anchor.setHours(0,0,0,0);
   const start=addDays(anchor,-((anchor.getDay()+6)%7)); // 锚点所在周的周一
   const days=[];for(let i=0;i<7;i++)days.push(addDays(start,i));
   $("#calTitle").textContent=weekRangeLabel(days[0],days[6]);
-  $("#calSub").textContent="周视图 · 点封面右上角 ★ 收藏，点卡片查看详情";
+  $("#calSub").textContent="周视图 · 点日期查看当天更新，点封面右上角 ★ 收藏";
   const body=$("#calBody");
   const evs=eventsInRange(days[0],addDays(days[6],1));
   const byDate={};evs.forEach(e=>{(byDate[e.date]=byDate[e.date]||[]).push(e);});
   const todayK=dkey(new Date());
+  const selK=dkey(state.selectedDate||new Date());
   let html='<div class="cal-week">';
   days.forEach(d=>{
     const k=dkey(d);const list=byDate[k]||[];
-    const isToday=k===todayK;
-    html+='<div class="week-col '+(isToday?"today":"")+'"><div class="wd"><span class="wd-name">'+WEEK_CN[d.getDay()]+'</span><b>'+d.getDate()+'</b></div>';
+    const isToday=k===todayK;const isSel=k===selK;
+    html+='<div class="week-col '+(isToday?"today":"")+(isSel?" selected":"")+'" data-date="'+k+'"><div class="wd"><span class="wd-name">'+WEEK_CN[d.getDay()]+'</span><b>'+d.getDate()+'</b></div>';
     if(!list.length){html+='<div class="week-empty">暂无更新</div>';}
-    list.forEach(e=>{
-      const s=getShow(e.showId);const followed=isFollowing(e.showId);
-      const poster=(s&&s.poster)?'<img src="'+s.poster+'" loading="lazy" onerror="this.style.display=\'none\'">':'<span class="wev-ph" style="background:'+(s?s.color:gradientFor(e.title))+'">'+esc((s?s.title:e.title).slice(0,1))+'</span>';
-      html+='<div class="wev'+(followed?' followed':'')+'" data-show="'+e.showId+'" title="'+esc(e.title)+'">'
-        +'<span class="wev-cover" data-follow="'+e.showId+'" title="'+(followed?'点击移出追剧':'点击加入追剧')+'">'+poster+'<span class="wev-star">★</span></span>'
-        +'<span class="wev-info">'
-        +'<span class="wev-time"><span class="wev-dot"></span>'+e.time+(e.epLabel?' · '+esc(e.epLabel):'')+'</span>'
-        +'<span class="wev-title">'+esc(e.title)+'</span>'
-        +(s&&s.genre?'<span class="wev-meta">'+esc(s.genre)+(s.network?' · '+esc(s.network):'')+'</span>':'')
-        +'</span></div>';
-    });
+    list.forEach(e=>{html+=eventCardHtml(e);});
     html+='</div>';
   });
   html+='</div>';body.innerHTML=html;
   // 绑定事件
   $$("#calBody [data-show]").forEach(el=>el.addEventListener("click",()=>openShow(el.dataset.show)));
   $$("#calBody [data-follow]").forEach(el=>el.addEventListener("click",ev=>{ev.stopPropagation();toggleFollow(el.dataset.follow);}));
+  $$("#calBody .week-col").forEach(col=>col.addEventListener("click",e=>{
+    if(e.target.closest(".wev"))return; // 点事件卡片走卡片自身动作，不触发选日
+    selectDay(col.dataset.date);
+  }));
+  renderDayDetail();
   renderCountdown();renderToday();loadAnimeRec();
+}
+// 选中某一天：高亮列 + 下方展示当天全部更新海报
+function selectDay(k){
+  const [y,m,d]=k.split("-").map(Number);
+  state.selectedDate=new Date(y,m-1,d);
+  renderCalendar();
+  const dd=$("#dayDetail");
+  if(dd)requestAnimationFrame(()=>dd.scrollIntoView({behavior:"smooth",block:"nearest"}));
+}
+function renderDayDetail(){
+  const box=$("#dayDetail");if(!box)return;
+  const sel=state.selectedDate||new Date();
+  const k=dkey(sel);
+  const start=new Date(sel);start.setHours(0,0,0,0);
+  const end=addDays(start,1);
+  const evs=eventsInRange(start,end).filter(e=>e.date===k);
+  const isToday=k===dkey(new Date());
+  const head=(sel.getMonth()+1)+"月"+sel.getDate()+"日 "+WEEK_CN[sel.getDay()]+(isToday?" · 今天":"");
+  let html='<div class="dd-head"><div class="dd-title">'+head+'</div><div class="dd-count">'+(evs.length?("共 "+evs.length+" 部更新"):"当天暂无更新")+'</div></div>';
+  if(!evs.length){
+    html+='<div class="dd-empty">这一天没有更新安排，点上方其他日期看看～</div>';
+  }else{
+    html+='<div class="dd-grid">'+evs.map(eventCardHtml).join("")+'</div>';
+  }
+  box.innerHTML=html;
+  $$("#dayDetail [data-show]").forEach(el=>el.addEventListener("click",()=>openShow(el.dataset.show)));
+  $$("#dayDetail [data-follow]").forEach(el=>el.addEventListener("click",ev=>{ev.stopPropagation();toggleFollow(el.dataset.follow);}));
 }
 function coverHtml(s){
   const t=(s&&s.title)||"?";
@@ -1081,10 +1132,28 @@ function switchView(v){
   if(v==="settings")renderSettings();
 }
 $$(".tab").forEach(t=>t.addEventListener("click",()=>switchView(t.dataset.view)));
-$("#prevBtn").onclick=()=>{state.cursor=addDays(state.cursor,-7);renderCalendar();};
-$("#nextBtn").onclick=()=>{state.cursor=addDays(state.cursor,7);renderCalendar();};
-$("#calTodayBtn").onclick=()=>{state.cursor=new Date();renderCalendar();};
-$("#todayBtn").onclick=()=>{state.cursor=new Date();switchView("calendar");};
+function shiftWeek(dir){
+  state.cursor=addDays(state.cursor,dir*7);
+  const anchor=new Date(state.cursor);anchor.setHours(0,0,0,0);
+  const ws=addDays(anchor,-((anchor.getDay()+6)%7));
+  const we=addDays(ws,6);
+  const sel=state.selectedDate||new Date();
+  const sk=dkey(sel);
+  if(sk<dkey(ws)||sk>dkey(we))state.selectedDate=ws; // 翻周后选中日不在新周则选周一
+  renderCalendar();
+}
+$("#prevBtn").onclick=()=>shiftWeek(-1);
+$("#nextBtn").onclick=()=>shiftWeek(1);
+$("#calTodayBtn").onclick=()=>{
+  state.cursor=new Date();
+  state.selectedDate=new Date();
+  renderCalendar();
+  requestAnimationFrame(()=>{
+    const col=document.querySelector('#calBody .week-col[data-date="'+dkey(new Date())+'"]');
+    if(col)col.scrollIntoView({behavior:"smooth",block:"nearest",inline:"center"});
+  });
+};
+$("#todayBtn").onclick=()=>{state.cursor=new Date();state.selectedDate=new Date();switchView("calendar");};
 // 日历仅保留周视图，视图切换已移除
 $("#followSearch").addEventListener("input",debounce(e=>{state.followQuery=e.target.value;renderFollowing();},200));
 $("#followGenre").onchange=e=>{state.followGenre=e.target.value;renderFollowing();};
