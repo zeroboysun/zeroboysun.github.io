@@ -91,12 +91,29 @@ header.top{position:sticky;top:0;z-index:50;background:rgba(13,16,23,.86);backdr
 .anime-rec:hover .rec-star{opacity:1}
 .anime-rec .rec-name{position:absolute;left:0;right:0;bottom:0;padding:14px 5px 4px;font-size:10px;line-height:1.2;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.88));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:1}
 @media(max-width:980px){.anime-rec-grid{grid-template-columns:repeat(3,1fr)}}
-.cal-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;overflow:visible}
-.week-col{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:8px;min-height:320px;min-width:0;display:flex;flex-direction:column;gap:6px}
-.week-col.today{border-color:var(--pri)}
-.week-col .wd{font-size:12px;color:var(--mut);text-align:center}
-.week-col .wd b{display:block;font-size:17px;color:var(--txt)}
-.week-col.today .wd b{color:var(--pri)}
+.cal-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;overflow:visible}
+.week-col{background:linear-gradient(180deg,var(--bg2),rgba(255,255,255,.018));border:1px solid var(--line);border-radius:14px;padding:10px 8px;min-height:340px;min-width:0;display:flex;flex-direction:column;gap:8px}
+.week-col.today{border-color:var(--pri);box-shadow:inset 0 0 0 1px rgba(255,91,110,.32),0 8px 24px rgba(255,91,110,.10)}
+.week-col .wd{font-size:12px;color:var(--mut);text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px;padding-bottom:9px;border-bottom:1px dashed var(--line)}
+.week-col .wd .wd-name{font-weight:700;letter-spacing:.5px}
+.week-col .wd b{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;font-size:15px;color:var(--txt);background:var(--card);border:1px solid var(--line);transition:.15s}
+.week-col.today .wd .wd-name{color:var(--pri)}
+.week-col.today .wd b{background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;border-color:transparent;box-shadow:0 4px 12px rgba(255,91,110,.45)}
+.week-empty{margin:auto 0;text-align:center;color:var(--mut);font-size:11px;padding:18px 4px;opacity:.7}
+.wev{display:flex;gap:9px;align-items:center;padding:7px;border-radius:12px;background:linear-gradient(135deg,var(--card),var(--card2));border:1px solid var(--line);cursor:pointer;transition:transform .15s,border-color .15s,box-shadow .15s;position:relative;overflow:hidden}
+.wev:hover{border-color:var(--pri);transform:translateY(-2px);box-shadow:0 8px 18px rgba(0,0,0,.38)}
+.wev-cover{position:relative;display:block;flex:0 0 auto;width:54px;height:76px;border-radius:9px;overflow:hidden;background:linear-gradient(135deg,var(--blue),var(--pri));box-shadow:0 3px 8px rgba(0,0,0,.45);cursor:pointer}
+.wev-cover img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .2s}
+.wev:hover .wev-cover img{transform:scale(1.07)}
+.wev-ph{width:100%;height:100%;display:grid;place-items:center;font-size:22px;font-weight:800;color:#fff}
+.wev-star{position:absolute;top:2px;right:2px;width:18px;height:18px;border-radius:50%;background:rgba(0,0,0,.62);display:grid;place-items:center;font-size:11px;line-height:1;color:#fbbf24;opacity:0;transition:opacity .15s;z-index:2;text-shadow:0 0 3px rgba(0,0,0,.9)}
+.wev.followed .wev-star{opacity:1}
+.wev-cover:hover .wev-star{opacity:1}
+.wev-info{min-width:0;flex:1;display:flex;flex-direction:column;justify-content:center;gap:4px;padding:2px 2px 2px 0}
+.wev-time{font-size:10px;font-weight:700;color:var(--pri2);display:flex;align-items:center;gap:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wev-dot{width:6px;height:6px;border-radius:50%;background:var(--pri);box-shadow:0 0 6px var(--pri);flex:0 0 auto}
+.wev-title{font-size:12.5px;font-weight:800;color:var(--txt);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wev-meta{font-size:10px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* 侧栏倒计时 */
 .side{display:flex;flex-direction:column;gap:16px;position:sticky;top:74px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:15px;box-shadow:var(--shadow)}
@@ -201,7 +218,7 @@ footer.foot a{color:var(--sub)}
   .side{grid-template-columns:1fr}
   .show-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
   .poster{height:200px;font-size:44px}
-  .week-col{min-height:300px;padding:6px}.week-col .wd b{font-size:14px}
+  .week-col{min-height:300px;padding:6px}.week-col .wd b{font-size:14px}.wev-cover{width:44px;height:62px}.wev-title{font-size:11px}.wev-meta{display:none}
   .modal-mask{padding:18px 10px}.modal-hero{height:160px}
 }
 </style>
@@ -240,10 +257,6 @@ footer.foot a{color:var(--sub)}
           <div class="title" id="calTitle">—</div>
           <button class="btn sm ghost" id="nextBtn">下一页 ›</button>
           <div class="spacer">
-            <div class="seg" id="viewSeg">
-              <button data-mode="month" class="on">月视图</button>
-              <button data-mode="week">周视图</button>
-            </div>
             <button class="btn sm primary" id="calTodayBtn">今天</button>
           </div>
         </div>
@@ -418,7 +431,7 @@ const DEMO=[
 /* ================= 全局状态 ================= */
 const state={
   view:"calendar",
-  calMode:"month",
+  calMode:"week",
   cursor:new Date(),
   following:load("zc_following",{}),   // {id:{status,watched,addedAt,source}}
   tmdbCache:load("zc_tmdb_cache",{}),   // {id:show}
@@ -690,51 +703,44 @@ function gradientFor(seed){
 }
 
 /* ================= 渲染：日历 ================= */
-function renderCalendar(){
-  const cur=state.cursor;
-  $("#calTitle").textContent=cur.getFullYear()+"年"+(cur.getMonth()+1)+"月";
-  $("#calSub").textContent=state.calMode==="month"?"月视图 · 点击剧集查看详情":"周视图 · 近 7 天更新";
-  const body=$("#calBody");
-  if(state.calMode==="month"){
-    const y=cur.getFullYear(),m=cur.getMonth();
-    const first=new Date(y,m,1);const startWd=first.getDay();
-    const gridStart=addDays(first,-((startWd+6)%7)); // 周一为一周起点
-    const cells=[];
-    for(let i=0;i<42;i++){const d=addDays(gridStart,i);cells.push(d);}
-    const start=cells[0],end=addDays(cells[41],1);
-    const evs=eventsInRange(start,end);
-    const byDate={};evs.forEach(e=>{(byDate[e.date]=byDate[e.date]||[]).push(e);});
-    let html='<div class="cal-grid">';
-    WEEK_CN_MON.forEach(w=>html+='<div class="cal-dow">'+w+'</div>');
-    const todayK=dkey(new Date());
-    cells.forEach(d=>{
-      const k=dkey(d);const list=byDate[k]||[];
-      const inMonth=d.getMonth()===m;
-      html+='<div class="cal-cell '+(inMonth?"":"other")+' '+(k===todayK?"today":"")+'" data-date="'+k+'">';
-      html+='<div class="cal-date"><span class="dnum">'+d.getDate()+'</span>'+(list.length?'<span class="chip" style="padding:1px 7px">'+list.length+'</span>':'')+'</div>';
-      html+='<div class="cal-events">';
-      list.slice(0,3).forEach(e=>{const s=getShow(e.showId);const followed=isFollowing(e.showId);html+='<div class="ev" data-show="'+e.showId+'" title="'+esc(e.title)+'">'+evCoverHtml(s,followed)+'<span class="ev-body"><span class="t">'+e.time+'</span>'+esc(e.title)+'</span></div>';});
-      if(list.length>3)html+='<div class="ev more">+'+(list.length-3)+' 更多</div>';
-      html+='</div></div>';
-    });
-    html+='</div>';body.innerHTML=html;
-  }else{
-    const today=new Date();today.setHours(0,0,0,0);
-    const start=addDays(today,-(today.getDay()||6)); // 本周一
-    const days=[];for(let i=0;i<7;i++)days.push(addDays(start,i));
-    const evs=eventsInRange(days[0],addDays(days[6],1));
-    const byDate={};evs.forEach(e=>{(byDate[e.date]=byDate[e.date]||[]).push(e);});
-    const todayK=dkey(new Date());
-    let html='<div class="cal-week">';
-    days.forEach(d=>{
-      const k=dkey(d);const list=byDate[k]||[];
-      html+='<div class="week-col '+(k===todayK?"today":"")+'"><div class="wd">'+WEEK_CN[d.getDay()]+'<b>'+d.getDate()+'</b></div>';
-      list.forEach(e=>{const s=getShow(e.showId);const followed=isFollowing(e.showId);html+='<div class="ev" data-show="'+e.showId+'" title="'+esc(e.title)+'">'+evCoverHtml(s,followed)+'<span class="ev-body"><span class="t">'+e.time+'</span>'+esc(e.title)+' · '+esc(e.epLabel)+'</span></div>';});
-      if(!list.length)html+='<div class="empty" style="padding:10px 4px">无更新</div>';
-      html+='</div>';
-    });
-    html+='</div>';body.innerHTML=html;
+function weekRangeLabel(a,b){
+  const md=d=>(d.getMonth()+1)+"月"+d.getDate()+"日";
+  if(a.getFullYear()===b.getFullYear()){
+    if(a.getMonth()===b.getMonth())return a.getFullYear()+"年"+md(a)+" - "+b.getDate()+"日";
+    return a.getFullYear()+"年"+md(a)+" - "+md(b);
   }
+  return a.getFullYear()+"年"+md(a)+" - "+b.getFullYear()+"年"+md(b);
+}
+function renderCalendar(){
+  const anchor=new Date(state.cursor);anchor.setHours(0,0,0,0);
+  const start=addDays(anchor,-((anchor.getDay()+6)%7)); // 锚点所在周的周一
+  const days=[];for(let i=0;i<7;i++)days.push(addDays(start,i));
+  $("#calTitle").textContent=weekRangeLabel(days[0],days[6]);
+  $("#calSub").textContent="周视图 · 点封面右上角 ★ 收藏，点卡片查看详情";
+  const body=$("#calBody");
+  const evs=eventsInRange(days[0],addDays(days[6],1));
+  const byDate={};evs.forEach(e=>{(byDate[e.date]=byDate[e.date]||[]).push(e);});
+  const todayK=dkey(new Date());
+  let html='<div class="cal-week">';
+  days.forEach(d=>{
+    const k=dkey(d);const list=byDate[k]||[];
+    const isToday=k===todayK;
+    html+='<div class="week-col '+(isToday?"today":"")+'"><div class="wd"><span class="wd-name">'+WEEK_CN[d.getDay()]+'</span><b>'+d.getDate()+'</b></div>';
+    if(!list.length){html+='<div class="week-empty">暂无更新</div>';}
+    list.forEach(e=>{
+      const s=getShow(e.showId);const followed=isFollowing(e.showId);
+      const poster=(s&&s.poster)?'<img src="'+s.poster+'" loading="lazy" onerror="this.style.display=\'none\'">':'<span class="wev-ph" style="background:'+(s?s.color:gradientFor(e.title))+'">'+esc((s?s.title:e.title).slice(0,1))+'</span>';
+      html+='<div class="wev'+(followed?' followed':'')+'" data-show="'+e.showId+'" title="'+esc(e.title)+'">'
+        +'<span class="wev-cover" data-follow="'+e.showId+'" title="'+(followed?'点击移出追剧':'点击加入追剧')+'">'+poster+'<span class="wev-star">★</span></span>'
+        +'<span class="wev-info">'
+        +'<span class="wev-time"><span class="wev-dot"></span>'+e.time+(e.epLabel?' · '+esc(e.epLabel):'')+'</span>'
+        +'<span class="wev-title">'+esc(e.title)+'</span>'
+        +(s&&s.genre?'<span class="wev-meta">'+esc(s.genre)+(s.network?' · '+esc(s.network):'')+'</span>':'')
+        +'</span></div>';
+    });
+    html+='</div>';
+  });
+  html+='</div>';body.innerHTML=html;
   // 绑定事件
   $$("#calBody [data-show]").forEach(el=>el.addEventListener("click",()=>openShow(el.dataset.show)));
   $$("#calBody [data-follow]").forEach(el=>el.addEventListener("click",ev=>{ev.stopPropagation();toggleFollow(el.dataset.follow);}));
@@ -1074,13 +1080,11 @@ function switchView(v){
   if(v==="settings")renderSettings();
 }
 $$(".tab").forEach(t=>t.addEventListener("click",()=>switchView(t.dataset.view)));
-$("#prevBtn").onclick=()=>{if(state.calMode==="month"){state.cursor.setMonth(state.cursor.getMonth()-1);}else{state.cursor=addDays(state.cursor,-7);}renderCalendar();};
-$("#nextBtn").onclick=()=>{if(state.calMode==="month"){state.cursor.setMonth(state.cursor.getMonth()+1);}else{state.cursor=addDays(state.cursor,7);}renderCalendar();};
+$("#prevBtn").onclick=()=>{state.cursor=addDays(state.cursor,-7);renderCalendar();};
+$("#nextBtn").onclick=()=>{state.cursor=addDays(state.cursor,7);renderCalendar();};
 $("#calTodayBtn").onclick=()=>{state.cursor=new Date();renderCalendar();};
 $("#todayBtn").onclick=()=>{state.cursor=new Date();switchView("calendar");};
-$$("#viewSeg button").forEach(b=>b.addEventListener("click",()=>{
-  state.calMode=b.dataset.mode;$$("#viewSeg button").forEach(x=>x.classList.toggle("on",x===b));renderCalendar();
-}));
+// 日历仅保留周视图，视图切换已移除
 $("#followSearch").addEventListener("input",debounce(e=>{state.followQuery=e.target.value;renderFollowing();},200));
 $("#followGenre").onchange=e=>{state.followGenre=e.target.value;renderFollowing();};
 $("#followStatus").onchange=e=>{state.followStatus=e.target.value;renderFollowing();};
