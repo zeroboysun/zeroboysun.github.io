@@ -549,7 +549,7 @@ async function fetchRegionPage(region,page){
   const label=REGION_LABEL[region]||"全部热门";
   const list=items.map(t=>({
     id:"tmdb-"+t.id, tmdbId:t.id, title:t.name||t.original_name, orig:t.original_name,
-    genre:genreFromIds(t.genre_ids||[]), region:label, status:"连载中",
+    genre:genreFromIds(t.genre_ids||[]), region:region==="all"?regionFromCountries(t.origin_country):label, status:"连载中",
     rating:t.vote_average?Math.round(t.vote_average*10)/10:0, network:"TMDB",
     color:gradientFor(t.name||""), poster:t.poster_path?("https://images.tmdb.org/t/p/w342"+t.poster_path):null,
     overview:t.overview||"暂无简介。", firstAir:t.first_air_date, source:"tmdb"
@@ -736,7 +736,7 @@ function showCard(s){
 const regionPending=new Set();
 const regionTried=new Set();
 async function ensureShowRegions(list){
-  const missing=list.filter(s=>s.source==="tmdb"&&!s.region&&!regionPending.has(s.id)&&!regionTried.has(s.id));
+  const missing=list.filter(s=>s.source==="tmdb"&&(!s.region||s.region==="全部热门")&&!regionPending.has(s.id)&&!regionTried.has(s.id));
   if(!missing.length)return;
   missing.forEach(s=>{regionPending.add(s.id);regionTried.add(s.id);});
   await Promise.allSettled(missing.map(async s=>{
@@ -755,8 +755,8 @@ function renderFollowing(){
   if(state.followGenre){
     const g=state.followGenre;
     list=list.filter(s=>{
-      if(s.region)return s.region===g;
-      return true; // 旧缓存缺地区时先保留，避免漏剧；ensureShowRegions 补全后自动精确
+      if(!s.region||s.region==="全部热门")return true; // 待分类旧缓存先保留，补全后自动精确
+      return s.region===g;
     });
   }
   if(state.followStatus)list=list.filter(s=>(state.following[s.id].status||"watching")===state.followStatus);
