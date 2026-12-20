@@ -543,6 +543,7 @@ function eventsInRange(start,end){
   allShows().forEach(s=>{
     if(!isFollowing(s.id))return;
     if(s.source==="tmdb")evs.push(...tmdbEvents(s,start,end));
+    else if(s.source==="bangumi")return; // Bangumi 按星期在当天网格直接展示，不生成单集事件
     else evs.push(...demoEvents(s,start,end));
   });
   return evs.sort((a,b)=>a.dt-b.dt);
