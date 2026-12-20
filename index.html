@@ -957,7 +957,7 @@ $$("#viewSeg button").forEach(b=>b.addEventListener("click",()=>{
 }));
 $("#followSearch").addEventListener("input",debounce(e=>{state.followQuery=e.target.value;renderFollowing();},200));
 $("#followGenre").onchange=e=>{state.followGenre=e.target.value;renderFollowing();};
-("#followStatus").onchange=e=>{state.followStatus=e.target.value;renderFollowing();};
+$("#followStatus").onchange=e=>{state.followStatus=e.target.value;renderFollowing();};
 $("#discoverSort").onchange=e=>{state.discoverSort=e.target.value;renderDiscover();};
 $$("#regionTabs .region-tab").forEach(b=>b.addEventListener("click",()=>selectRegion(b.dataset.region)));
 $("#loadMoreBtn").addEventListener("click",loadMoreRegion);
