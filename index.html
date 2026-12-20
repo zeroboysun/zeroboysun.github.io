@@ -3,148 +3,843 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>zero008 · 个人主页</title>
+<title>追剧日历 · zero008</title>
 <style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  :root {
-    --bg: #0b1020;
-    --card: rgba(255,255,255,0.06);
-    --line: rgba(255,255,255,0.12);
-    --txt: #e8edf7;
-    --sub: #9aa7c2;
-    --accent: #4f8cff;
-    --accent2: #7c5cff;
-  }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-    background: radial-gradient(1200px 600px at 80% -10%, #1b2a55 0%, transparent 55%),
-                radial-gradient(900px 500px at -10% 110%, #2a1b55 0%, transparent 55%),
-                var(--bg);
-    color: var(--txt);
-    min-height: 100vh;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 32px 18px;
-    line-height: 1.6;
-  }
-  .wrap { width: 100%; max-width: 880px; }
-  .hero {
-    text-align: center;
-    padding: 48px 28px 40px;
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 24px;
-    backdrop-filter: blur(10px);
-    animation: rise .7s ease both;
-  }
-  .avatar {
-    width: 96px; height: 96px; margin: 0 auto 20px;
-    border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 42px; font-weight: 700; color: #fff;
-    background: linear-gradient(135deg, var(--accent), var(--accent2));
-    box-shadow: 0 12px 34px rgba(79,140,255,.35);
-  }
-  h1 { font-size: 34px; letter-spacing: .5px; margin-bottom: 8px; }
-  .domain {
-    display: inline-block;
-    color: var(--accent);
-    font-size: 15px;
-    font-weight: 600;
-    margin-bottom: 14px;
-    text-decoration: none;
-  }
-  .domain:hover { text-decoration: underline; }
-  .lead { color: var(--sub); max-width: 560px; margin: 0 auto 26px; font-size: 16px; }
-  .btns { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
-  .btn {
-    display: inline-block;
-    padding: 12px 26px;
-    border-radius: 999px;
-    font-size: 15px; font-weight: 600;
-    text-decoration: none;
-    transition: transform .15s ease, box-shadow .15s ease;
-  }
-  .btn-primary {
-    color: #fff;
-    background: linear-gradient(135deg, var(--accent), var(--accent2));
-    box-shadow: 0 10px 26px rgba(79,140,255,.32);
-  }
-  .btn-ghost {
-    color: var(--txt);
-    border: 1px solid var(--line);
-    background: rgba(255,255,255,.04);
-  }
-  .btn:hover { transform: translateY(-2px); }
-  .cards {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: 16px;
-    margin-top: 22px;
-  }
-  .card {
-    background: var(--card);
-    border: 1px solid var(--line);
-    border-radius: 18px;
-    padding: 22px 20px;
-    animation: rise .7s ease both;
-  }
-  .card:nth-child(2) { animation-delay: .08s; }
-  .card:nth-child(3) { animation-delay: .16s; }
-  .card .ico { font-size: 24px; margin-bottom: 10px; }
-  .card h3 { font-size: 17px; margin-bottom: 6px; }
-  .card p { color: var(--sub); font-size: 14px; }
-  footer {
-    text-align: center;
-    color: var(--sub);
-    font-size: 13px;
-    margin-top: 26px;
-  }
-  @keyframes rise {
-    from { opacity: 0; transform: translateY(16px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-  @media (max-width: 520px) {
-    h1 { font-size: 27px; }
-    .hero { padding: 38px 20px 32px; }
-  }
+:root{
+  --bg:#0d1017; --bg2:#12161f; --card:#181e2b; --card2:#1e2534;
+  --line:#2a3346; --txt:#e8edf6; --sub:#9aa7bd; --mut:#6b7891;
+  --pri:#ff5e7e; --pri2:#ff9a3c; --blue:#5b8cff; --green:#34d399; --gold:#fbbf24; --red:#f87171;
+  --shadow:0 10px 30px rgba(0,0,0,.35); --r:14px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei","Hiragino Sans GB",sans-serif;background:radial-gradient(1200px 500px at 80% -10%,#1b2336 0%,var(--bg) 55%);color:var(--txt);min-height:100vh;line-height:1.55}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit}
+input,select{font-family:inherit}
+a{color:var(--blue);text-decoration:none}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px 60px}
+/* ===== 顶部导航 ===== */
+header.top{position:sticky;top:0;z-index:50;background:rgba(13,16,23,.86);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.nav{max-width:1240px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:.5px;white-space:nowrap}
+.logo .mark{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--pri),var(--pri2));display:grid;place-items:center;font-size:18px;box-shadow:0 4px 14px rgba(255,94,126,.4)}
+.logo small{display:block;font-size:11px;font-weight:500;color:var(--mut);letter-spacing:0}
+.tabs{display:flex;gap:4px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:4px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{padding:7px 15px;border-radius:9px;font-size:14px;color:var(--sub);white-space:nowrap;transition:.18s;font-weight:600}
+.tab:hover{color:var(--txt)}
+.tab.active{background:linear-gradient(135deg,rgba(255,94,126,.9),rgba(255,154,60,.9));color:#fff;box-shadow:0 4px 12px rgba(255,94,126,.3)}
+.nav-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.src-badge{font-size:12px;padding:5px 11px;border-radius:999px;border:1px solid var(--line);color:var(--sub);background:var(--bg2);white-space:nowrap}
+.src-badge.live{color:var(--green);border-color:rgba(52,211,153,.4);background:rgba(52,211,153,.1)}
+.icon-btn{width:36px;height:36px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);display:grid;place-items:center;font-size:16px;transition:.15s}
+.icon-btn:hover{border-color:var(--pri);color:var(--pri)}
+/* ===== 通用 ===== */
+.view{display:none;animation:fade .25s ease}
+.view.active{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.page-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:22px 0 16px}
+.page-head h2{font-size:22px;font-weight:800}
+.page-head .sub{color:var(--sub);font-size:13px}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:9px 16px;border-radius:10px;font-size:14px;font-weight:700;transition:.16s;border:1px solid var(--line);background:var(--card2);color:var(--txt)}
+.btn:hover{border-color:var(--pri);transform:translateY(-1px)}
+.btn.primary{background:linear-gradient(135deg,var(--pri),var(--pri2));border-color:transparent;color:#fff;box-shadow:0 6px 18px rgba(255,94,126,.32)}
+.btn.ghost{background:transparent}
+.btn.sm{padding:6px 11px;font-size:12.5px;border-radius:8px}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.chip{font-size:11.5px;padding:3px 9px;border-radius:999px;background:var(--card2);border:1px solid var(--line);color:var(--sub);white-space:nowrap}
+.chip.genre{color:var(--blue);border-color:rgba(91,140,255,.35);background:rgba(91,140,255,.1)}
+.chip.status-连载中{color:var(--green);border-color:rgba(52,211,153,.35);background:rgba(52,211,153,.1)}
+.chip.status-已完结{color:var(--mut)}
+.chip.status-未开播{color:var(--gold);border-color:rgba(251,191,36,.35);background:rgba(251,191,36,.1)}
+/* ===== 日历布局 ===== */
+.cal-layout{display:grid;grid-template-columns:1fr 330px;gap:18px;align-items:start}
+.cal-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--shadow)}
+.cal-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.cal-toolbar .title{font-size:18px;font-weight:800;min-width:150px}
+.cal-toolbar .spacer{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.seg{display:flex;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{padding:6px 13px;border-radius:8px;font-size:13px;color:var(--sub);font-weight:600}
+.seg button.on{background:var(--card2);color:var(--txt);box-shadow:inset 0 0 0 1px var(--line)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.cal-dow{text-align:center;font-size:12px;color:var(--mut);font-weight:700;padding:6px 0}
+.cal-cell{min-height:104px;background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:4px;overflow:hidden;transition:.15s}
+.cal-cell:hover{border-color:var(--blue)}
+.cal-cell.other{opacity:.42}
+.cal-cell.today{border-color:var(--pri);box-shadow:inset 0 0 0 1px var(--pri)}
+.cal-date{font-size:12.5px;font-weight:700;color:var(--sub);display:flex;align-items:center;justify-content:space-between}
+.cal-cell.today .cal-date .dnum{background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px}
+.cal-events{display:flex;flex-direction:column;gap:3px;overflow:hidden}
+.ev{font-size:11px;line-height:1.3;padding:3px 6px;border-radius:6px;background:var(--card);border-left:3px solid var(--pri);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:.12s}
+.ev:hover{background:var(--card2);transform:translateX(1px)}
+.ev .t{color:var(--mut);font-size:10px;margin-right:4px}
+.ev.more{background:none;border-left:none;color:var(--blue);font-weight:700;padding-left:4px}
+.cal-week{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.week-col{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:8px;min-height:380px;display:flex;flex-direction:column;gap:6px}
+.week-col.today{border-color:var(--pri)}
+.week-col .wd{font-size:12px;color:var(--mut);text-align:center}
+.week-col .wd b{display:block;font-size:17px;color:var(--txt)}
+.week-col.today .wd b{color:var(--pri)}
+/* 侧栏倒计时 */
+.side{display:flex;flex-direction:column;gap:16px;position:sticky;top:74px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:15px;box-shadow:var(--shadow)}
+.panel h3{font-size:15px;font-weight:800;margin-bottom:12px;display:flex;align-items:center;gap:8px}
+.panel h3 .dot{width:8px;height:8px;border-radius:50%;background:linear-gradient(135deg,var(--pri),var(--pri2))}
+.count-item{display:flex;gap:11px;align-items:center;padding:9px 8px;border-radius:10px;cursor:pointer;transition:.14s;border:1px solid transparent}
+.count-item:hover{background:var(--card2);border-color:var(--line)}
+.count-cover{width:42px;height:56px;border-radius:7px;flex:none;display:grid;place-items:center;font-weight:800;font-size:18px;color:#fff;overflow:hidden}
+.count-info{min-width:0;flex:1}
+.count-info .n{font-size:13.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.count-info .m{font-size:11.5px;color:var(--sub);margin-top:2px}
+.count-time{font-size:12.5px;font-weight:800;color:var(--pri2);white-space:nowrap;text-align:right}
+.count-time.soon{color:var(--red);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.55}}
+.empty{color:var(--mut);font-size:13px;text-align:center;padding:22px 10px;line-height:1.8}
+/* ===== 剧集卡片网格 ===== */
+.show-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px}
+.show-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;cursor:pointer;transition:.18s;display:flex;flex-direction:column}
+.show-card:hover{transform:translateY(-4px);border-color:var(--pri);box-shadow:var(--shadow)}
+.poster{height:250px;position:relative;display:grid;place-items:center;font-size:54px;font-weight:900;color:rgba(255,255,255,.92);text-shadow:0 4px 18px rgba(0,0,0,.4);overflow:hidden}
+.poster img{width:100%;height:100%;object-fit:cover;display:block}
+.poster .rating{position:absolute;top:8px;right:8px;background:rgba(0,0,0,.62);backdrop-filter:blur(4px);color:var(--gold);font-size:12px;font-weight:800;padding:3px 8px;border-radius:8px}
+.poster .status-tag{position:absolute;left:8px;top:8px}
+.show-body{padding:12px 13px 14px;display:flex;flex-direction:column;gap:7px;flex:1}
+.show-body .title{font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.show-body .meta{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.show-body .next{font-size:12px;color:var(--sub);display:flex;align-items:center;gap:5px}
+.show-body .next b{color:var(--pri2)}
+.progress-row{display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:6px}
+.pbtn{width:26px;height:26px;border-radius:8px;border:1px solid var(--line);background:var(--bg2);font-size:15px;font-weight:800;color:var(--sub);display:grid;place-items:center;transition:.12s}
+.pbtn:hover{border-color:var(--pri);color:var(--pri)}
+.progress-val{font-size:12.5px;font-weight:700;min-width:74px;text-align:center}
+.mini-status{margin-left:auto;font-size:11.5px;padding:4px 9px;border-radius:999px;border:1px solid var(--line);color:var(--sub)}
+.mini-status.watching{color:var(--green);border-color:rgba(52,211,153,.4);background:rgba(52,211,153,.1)}
+.mini-status.done{color:var(--blue);border-color:rgba(91,140,255,.4);background:rgba(91,140,255,.1)}
+/* ===== 工具栏/筛选 ===== */
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:18px}
+.search-box{flex:1;min-width:220px;position:relative}
+.search-box input{width:100%;padding:11px 14px 11px 38px;border-radius:11px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:14px;outline:none;transition:.15s}
+.search-box input:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(255,94,126,.15)}
+.search-box .ico{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--mut)}
+.select{padding:10px 12px;border-radius:11px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:13.5px;outline:none}
+/* ===== 设置 ===== */
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:13px;font-weight:700;margin-bottom:7px;color:var(--sub)}
+.field input[type=text],.field input[type=password]{width:100%;padding:11px 13px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);color:var(--txt);font-size:14px;outline:none}
+.field input:focus{border-color:var(--pri)}
+.hint{font-size:12.5px;color:var(--mut);line-height:1.7}
+.hint code{background:var(--bg2);border:1px solid var(--line);padding:1px 6px;border-radius:6px;color:var(--pri2);font-size:11.5px}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px dashed var(--line);font-size:13px}
+.kv:last-child{border-bottom:none}
+.kv .k{color:var(--sub)}
+.kv .v{font-weight:700;text-align:right}
+/* ===== 弹窗 ===== */
+.modal-mask{position:fixed;inset:0;background:rgba(5,8,14,.72);backdrop-filter:blur(4px);z-index:100;display:none;align-items:flex-start;justify-content:center;padding:40px 16px;overflow-y:auto}
+.modal-mask.show{display:flex;animation:fade .2s}
+.modal{background:var(--card);border:1px solid var(--line);border-radius:18px;max-width:760px;width:100%;overflow:hidden;box-shadow:var(--shadow);animation:pop .22s ease}
+@keyframes pop{from{transform:scale(.96);opacity:0}to{transform:scale(1);opacity:1}}
+.modal-hero{height:190px;position:relative;display:flex;align-items:flex-end;padding:18px;gap:16px;overflow:hidden}
+.modal-hero .bg{position:absolute;inset:0;background-size:cover;background-position:center;filter:blur(2px) brightness(.55)}
+.modal-hero .ph{position:absolute;inset:0;display:grid;place-items:center;font-size:64px;font-weight:900;color:rgba(255,255,255,.9)}
+.modal-hero .hero-info{position:relative;z-index:2;flex:1;min-width:0}
+.modal-hero h3{font-size:23px;font-weight:800;margin-bottom:6px}
+.modal-hero .meta{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.modal-close{position:absolute;top:12px;right:12px;z-index:3;width:34px;height:34px;border-radius:10px;background:rgba(0,0,0,.5);color:#fff;font-size:17px;display:grid;place-items:center}
+.modal-close:hover{background:var(--pri)}
+.modal-body{padding:18px 20px 22px}
+.modal-body .overview{color:var(--sub);font-size:14px;line-height:1.8;margin:12px 0 16px}
+.modal-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.progress-big{display:flex;align-items:center;gap:12px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:6px}
+.progress-big .pbtn{width:32px;height:32px;font-size:18px}
+.progress-big .pv{font-weight:800;font-size:15px;min-width:120px;text-align:center}
+/* toast */
+.toast-wrap{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+.toast{background:var(--card2);border:1px solid var(--line);color:var(--txt);padding:11px 18px;border-radius:12px;font-size:13.5px;font-weight:600;box-shadow:var(--shadow);animation:toastIn .25s ease;max-width:90vw}
+.toast.ok{border-color:rgba(52,211,153,.5)}
+.toast.err{border-color:rgba(248,113,113,.5)}
+@keyframes toastIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+footer.foot{text-align:center;color:var(--mut);font-size:12.5px;padding:26px 0 0;line-height:1.9}
+footer.foot a{color:var(--sub)}
+/* 响应式 */
+@media(max-width:980px){.cal-layout{grid-template-columns:1fr}.side{position:static;grid-template-columns:1fr 1fr;display:grid}.settings-grid{grid-template-columns:1fr}}
+@media(max-width:720px){
+  .nav{gap:8px}.logo{font-size:16px}.logo small{display:none}
+  .tab{padding:7px 11px;font-size:13px}
+  .cal-cell{min-height:74px;padding:4px}.cal-date{font-size:11px}.ev{font-size:10px;padding:2px 4px}.ev .t{display:none}
+  .cal-grid{gap:4px}.cal-dow{font-size:11px}
+  .side{grid-template-columns:1fr}
+  .show-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+  .poster{height:200px;font-size:44px}
+  .week-col{min-height:300px;padding:6px}.week-col .wd b{font-size:14px}
+  .modal-mask{padding:18px 10px}.modal-hero{height:160px}
+}
 </style>
 </head>
 <body>
-  <main class="wrap">
-    <section class="hero">
-      <div class="avatar">Z</div>
-      <h1>你好，我是 zero008</h1>
-      <a class="domain" href="http://zero008.loc.cc/">zero008.loc.cc</a>
-      <p class="lead">这是我的个人小站，由 GitHub Pages 免费托管，绑定自定义域名，无需服务器。欢迎来访，也欢迎在 GitHub 上找到我。</p>
-      <div class="btns">
-        <a class="btn btn-primary" href="https://github.com/zeroboysun" target="_blank" rel="noopener">访问 GitHub</a>
-        <a class="btn btn-ghost" href="http://zero008.loc.cc/">回到首页</a>
-      </div>
-    </section>
+<header class="top">
+  <div class="nav">
+    <div class="logo">
+      <span class="mark">📺</span>
+      <span>追剧日历<small>zero008 · 追更不迷路</small></span>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-view="calendar">📅 日历</button>
+      <button class="tab" data-view="following">⭐ 我的追剧</button>
+      <button class="tab" data-view="discover">🔍 发现</button>
+      <button class="tab" data-view="settings">⚙️ 设置</button>
+    </nav>
+    <div class="nav-right">
+      <span class="src-badge" id="srcBadge">示例数据</span>
+      <button class="icon-btn" id="todayBtn" title="回到今天">📍</button>
+    </div>
+  </div>
+</header>
 
-    <section class="cards">
-      <div class="card">
-        <div class="ico">🚀</div>
-        <h3>免费托管</h3>
-        <p>基于 GitHub Pages，静态页面直接发布，零服务器成本。</p>
+<main class="wrap">
+  <!-- ============ 日历视图 ============ -->
+  <section class="view active" id="view-calendar">
+    <div class="page-head">
+      <h2>更新日历</h2>
+      <span class="sub" id="calSub">按日期查看你在追剧集的更新安排</span>
+    </div>
+    <div class="cal-layout">
+      <div class="cal-card">
+        <div class="cal-toolbar">
+          <button class="btn sm ghost" id="prevBtn">‹ 上一页</button>
+          <div class="title" id="calTitle">—</div>
+          <button class="btn sm ghost" id="nextBtn">下一页 ›</button>
+          <div class="spacer">
+            <div class="seg" id="viewSeg">
+              <button data-mode="month" class="on">月视图</button>
+              <button data-mode="week">周视图</button>
+            </div>
+            <button class="btn sm primary" id="calTodayBtn">今天</button>
+          </div>
+        </div>
+        <div id="calBody"></div>
       </div>
-      <div class="card">
-        <div class="ico">🌐</div>
-        <h3>自定义域名</h3>
-        <p>通过 Yunamo DNS 与 CNAME 文件绑定 zero008.loc.cc。</p>
-      </div>
-      <div class="card">
-        <div class="ico">🔒</div>
-        <h3>HTTPS 加密</h3>
-        <p>证书由 GitHub 自动签发，开启强制 HTTPS 后更安全。</p>
-      </div>
-    </section>
+      <aside class="side">
+        <div class="panel">
+          <h3><span class="dot"></span>即将更新</h3>
+          <div id="countdownList"></div>
+        </div>
+        <div class="panel">
+          <h3><span class="dot"></span>今日更新</h3>
+          <div id="todayList"></div>
+        </div>
+      </aside>
+    </div>
+  </section>
 
-    <footer>
-      © 2026 zero008 · Powered by GitHub Pages
-    </footer>
-  </main>
+  <!-- ============ 我的追剧 ============ -->
+  <section class="view" id="view-following">
+    <div class="page-head">
+      <h2>我的追剧</h2>
+      <span class="sub">收藏、观看进度保存在本浏览器，刷新不丢失</span>
+    </div>
+    <div class="toolbar">
+      <div class="search-box">
+        <span class="ico">🔎</span>
+        <input id="followSearch" type="text" placeholder="筛选我的剧集…">
+      </div>
+      <select class="select" id="followGenre">
+        <option value="">全部类型</option>
+        <option>国产剧</option><option>美剧</option><option>英剧</option><option>韩剧</option><option>日剧</option><option>动漫</option>
+      </select>
+      <select class="select" id="followStatus">
+        <option value="">全部状态</option>
+        <option value="watching">在追</option>
+        <option value="done">已看完</option>
+        <option value="plan">想看</option>
+      </select>
+    </div>
+    <div class="show-grid" id="followGrid"></div>
+  </section>
+
+  <!-- ============ 发现 ============ -->
+  <section class="view" id="view-discover">
+    <div class="page-head">
+      <h2>发现剧集</h2>
+      <span class="sub" id="discoverSub">搜索并加入追剧</span>
+    </div>
+    <div class="toolbar">
+      <div class="search-box">
+        <span class="ico">🔎</span>
+        <input id="discoverSearch" type="text" placeholder="输入剧名搜索（配置 TMDB Key 后可搜全球剧集）…">
+      </div>
+      <select class="select" id="discoverGenre">
+        <option value="">全部类型</option>
+        <option>国产剧</option><option>美剧</option><option>英剧</option><option>韩剧</option><option>日剧</option><option>动漫</option>
+      </select>
+      <select class="select" id="discoverSort">
+        <option value="rating">评分优先</option>
+        <option value="name">名称</option>
+        <option value="next">更新时间</option>
+      </select>
+    </div>
+    <div class="show-grid" id="discoverGrid"></div>
+  </section>
+
+  <!-- ============ 设置 ============ -->
+  <section class="view" id="view-settings">
+    <div class="page-head">
+      <h2>设置</h2>
+      <span class="sub">数据源、本地数据与偏好</span>
+    </div>
+    <div class="settings-grid">
+      <div class="panel">
+        <h3><span class="dot"></span>在线数据源 TMDB（可选）</h3>
+        <div class="field">
+          <label>TMDB API Key（v3）</label>
+          <input type="password" id="tmdbKey" placeholder="粘贴你的 TMDB API Key，仅保存在本浏览器">
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn primary" id="saveKeyBtn">保存 Key</button>
+          <button class="btn" id="testKeyBtn">测试连接</button>
+          <button class="btn ghost" id="clearKeyBtn">清除</button>
+        </div>
+        <p class="hint" style="margin-top:12px">
+          1. 打开 <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">themoviedb.org/settings/api</a> 注册并申请「API Key (v3 auth)」，通常即时通过；<br>
+          2. 粘贴到上方并保存，即可搜索全球剧集（含国产、日漫）并自动同步下一集更新；<br>
+          3. Key 只存于当前浏览器 localStorage，不会上传到服务器或写入仓库。未配置时使用内置混合示例数据，功能可完整体验。<br>
+          4. 若搜索无结果，多为网络无法访问 api.themoviedb.org，请开启代理后重试。
+        </p>
+      </div>
+      <div class="panel">
+        <h3><span class="dot"></span>本地数据</h3>
+        <div class="kv"><span class="k">收藏 / 进度</span><span class="v" id="statFollow">0 部</span></div>
+        <div class="kv"><span class="k">本地剧集缓存</span><span class="v" id="statCache">0 部</span></div>
+        <div class="kv"><span class="k">数据源状态</span><span class="v" id="statSource">示例数据</span></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+          <button class="btn" id="exportBtn">导出数据</button>
+          <button class="btn" id="importBtn">导入数据</button>
+          <input type="file" id="importFile" accept="application/json" style="display:none">
+          <button class="btn" id="resetBtn" style="border-color:rgba(248,113,113,.4);color:var(--red)">重置为示例追剧</button>
+        </div>
+        <p class="hint" style="margin-top:12px">导出的 JSON 包含你的收藏、观看进度与 TMDB Key，可备份或迁移到其他浏览器。</p>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:18px">
+      <h3><span class="dot"></span>关于本站</h3>
+      <p class="hint">追剧日历为纯静态单页应用，部署于 GitHub Pages（zero008.loc.cc）。剧集数据来自内置示例或 TMDB 公开接口；收藏与进度仅保存在你的浏览器本地，不经过任何服务器。示例剧集均为演示用虚构内容，配置 TMDB Key 后显示真实剧集信息。</p>
+    </div>
+  </section>
+
+  <footer class="foot">
+    追剧日历 · 由 <a href="https://github.com/zeroboysun/zeroboysun.github.io" target="_blank" rel="noopener">zeroboysun</a> 部署 · 数据本地保存
+  </footer>
+</main>
+
+<!-- 详情弹窗 -->
+<div class="modal-mask" id="modalMask">
+  <div class="modal" id="modalBox"></div>
+</div>
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+"use strict";
+/* ================= 工具函数 ================= */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
+const pad=n=>String(n).padStart(2,"0");
+const dkey=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const parseKey=k=>{const[a,b,c]=k.split("-").map(Number);return new Date(a,b-1,c);};
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x;};
+const WEEK_CN=["周日","周一","周二","周三","周四","周五","周六"];
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+function load(k,fb){try{const v=localStorage.getItem(k);return v?JSON.parse(v):fb;}catch(e){return fb;}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+function toast(msg,type){const w=$("#toastWrap");const t=document.createElement("div");t.className="toast "+(type||"");t.textContent=msg;w.appendChild(t);setTimeout(()=>{t.style.opacity="0";t.style.transition="opacity .3s";setTimeout(()=>t.remove(),320);},2400);}
+function debounce(fn,ms){let h;return(...a)=>{clearTimeout(h);h=setTimeout(()=>fn(...a),ms);};}
+function fmtCountdown(ms){if(ms<=0)return"更新中";const m=Math.floor(ms/60000);const d=Math.floor(m/1440),h=Math.floor(m%1440/60),mm=m%60;if(d>0)return d+"天"+h+"小时";if(h>0)return h+"小时"+mm+"分";return mm+"分钟";}
+function fmtDateTime(iso){if(!iso)return"—";const d=new Date(iso);if(isNaN(d))return"—";return (d.getMonth()+1)+"月"+d.getDate()+"日 "+pad(d.getHours())+":"+pad(d.getMinutes());}
+
+/* ================= 内置示例数据（虚构，混合类型） ================= */
+const DEMO=[
+ {id:"demo-wugang",title:"雾港谜案",orig:"Mist Harbor",genre:"国产剧",status:"连载中",rating:8.7,network:"视频平台",color:"linear-gradient(135deg,#3b82f6,#1e3a8a)",weekdays:[1,3,5],airTime:"20:00",episodes:24,overview:"滨海港口接连发生离奇案件，刑警队长与法医联手追查，背后牵扯出跨越十年的旧案与隐秘势力。悬疑反转密集，每周一三五更新。"},
+ {id:"demo-chunri",title:"春日迟迟",orig:"Spring Again",genre:"国产剧",status:"连载中",rating:8.2,network:"视频平台",color:"linear-gradient(135deg,#f472b6,#be185d)",weekdays:[2,4,6],airTime:"19:30",episodes:32,overview:"都市白领在一场意外后重启生活，与旧友重逢，在事业与情感之间寻找属于自己的春天。温暖治愈系都市剧。"},
+ {id:"demo-xinghai",title:"星海彼岸",orig:"Beyond the Stars",genre:"国产剧",status:"连载中",rating:8.9,network:"视频平台",color:"linear-gradient(135deg,#22d3ee,#0e7490)",weekdays:[0],airTime:"21:00",episodes:20,overview:"人类首次深空远航任务遭遇未知信号，船员们在浩瀚星海中面对生存、信任与文明的抉择。硬科幻年度大作。"},
+ {id:"demo-night",title:"暗夜追踪",orig:"Night Pursuit",genre:"美剧",status:"连载中",rating:8.5,network:"Streaming",color:"linear-gradient(135deg,#64748b,#0f172a)",weekdays:[3],airTime:"22:00",episodes:10,overview:"退役探员被卷入一桩连环失踪案，他必须在城市暗网中与时间赛跑。冷峻犯罪惊悚剧，每周三更新。"},
+ {id:"demo-london",title:"伦敦迷雾",orig:"London Fog",genre:"英剧",status:"连载中",rating:8.8,network:"BBC",color:"linear-gradient(135deg,#a78bfa,#5b21b6)",weekdays:[5],airTime:"04:00",episodes:6,overview:"维多利亚时代的伦敦，侦探与神秘女子联手破解笼罩雾都的连环谜案。古典推理与哥特氛围。"},
+ {id:"demo-sakura",title:"樱花庄的日常",orig:"Sakura Dorm",genre:"动漫",status:"连载中",rating:9.1,network:"动画平台",color:"linear-gradient(135deg,#f9a8d4,#db2777)",weekdays:[1],airTime:"23:30",episodes:12,overview:"一群性格迥异的美术生住在樱花庄，在梦想、友情与恋爱中度过热闹的青春日常。治愈系校园番。"},
+ {id:"demo-sword",title:"剑与魔法之旅",orig:"Sword & Magic",genre:"动漫",status:"连载中",rating:8.6,network:"动画平台",color:"linear-gradient(135deg,#fbbf24,#b45309)",weekdays:[4],airTime:"00:00",episodes:24,overview:"少年剑士与精灵法师踏上讨伐魔王的旅程，沿途结识伙伴、解锁古老魔法。热血奇幻冒险番。"},
+ {id:"demo-seoul",title:"首尔夜未眠",orig:"Seoul Night",genre:"韩剧",status:"连载中",rating:8.0,network:"Streaming",color:"linear-gradient(135deg,#fb7185,#9f1239)",weekdays:[6],airTime:"21:00",episodes:16,overview:"深夜电台主持人与急诊医生因一通神秘来电交织命运，浪漫悬疑韩剧，每周六更新。"}
+];
+
+/* ================= 全局状态 ================= */
+const state={
+  view:"calendar",
+  calMode:"month",
+  cursor:new Date(),
+  following:load("zc_following",{}),   // {id:{status,watched,addedAt,source}}
+  tmdbCache:load("zc_tmdb_cache",{}),   // {id:show}
+  settings:load("zc_settings",{tmdbKey:""}),
+  discoverQuery:"", discoverGenre:"", discoverSort:"rating",
+  followQuery:"", followGenre:"", followStatus:"",
+  discoverResults:null, discoverLoading:false
+};
+// 首次使用：把示例剧默认加入追剧
+if(Object.keys(state.following).length===0){
+  DEMO.forEach(s=>{state.following[s.id]={status:"watching",watched:0,addedAt:Date.now(),source:"demo"};});
+  save("zc_following",state.following);
+}
+function allShows(){
+  const map={};
+  DEMO.forEach(s=>map[s.id]=s);
+  Object.values(state.tmdbCache).forEach(s=>map[s.id]=s);
+  return Object.values(map);
+}
+function getShow(id){return allShows().find(s=>s.id===id);}
+function isFollowing(id){return !!state.following[id];}
+
+/* ================= 排期计算 ================= */
+// 示例剧：按 weekdays + airTime 在 [start,end] 生成播出事件
+function demoEvents(show,start,end){
+  const out=[];
+  const d=new Date(start);d.setHours(0,0,0,0);
+  const endD=new Date(end);endD.setHours(23,59,59,999);
+  let ep=1;
+  // 估算起始集数：以 show 加入时间或今天前 60 天为起点
+  const anchor=new Date();anchor.setDate(anchor.getDate()-60);
+  const cur=new Date(Math.max(d,anchor));
+  while(cur<=endD){
+    if(show.weekdays.includes(cur.getDay())){
+      const [h,m]=show.airTime.split(":").map(Number);
+      const dt=new Date(cur);dt.setHours(h,m,0,0);
+      if(dt>=start && dt<=endD){
+        out.push({date:dkey(cur),dt,time:show.airTime,showId:show.id,epLabel:"S01E"+pad(ep),title:show.title});
+      }
+      ep++;
+    }
+    cur.setDate(cur.getDate()+1);
+  }
+  return out;
+}
+// TMDB 剧：用 nextAir 单集
+function tmdbEvents(show,start,end){
+  if(!show.nextAir)return[];
+  const dt=new Date(show.nextAir);
+  if(isNaN(dt)||dt<start||dt>end)return[];
+  return [{date:dkey(dt),dt,time:pad(dt.getHours())+":"+pad(dt.getMinutes()),showId:show.id,epLabel:show.nextEpLabel||"",title:show.title}];
+}
+function eventsInRange(start,end){
+  const evs=[];
+  allShows().forEach(s=>{
+    if(!isFollowing(s.id))return;
+    if(s.source==="tmdb")evs.push(...tmdbEvents(s,start,end));
+    else evs.push(...demoEvents(s,start,end));
+  });
+  return evs.sort((a,b)=>a.dt-b.dt);
+}
+function nextAirOf(show){
+  if(show.source==="tmdb"){return show.nextAir?new Date(show.nextAir):null;}
+  const now=new Date();
+  for(let i=0;i<14;i++){
+    const d=addDays(now,i);
+    if(show.weekdays.includes(d.getDay())){
+      const[h,m]=show.airTime.split(":").map(Number);
+      const dt=new Date(d);dt.setHours(h,m,0,0);
+      if(dt>now)return dt;
+    }
+  }
+  return null;
+}
+
+/* ================= TMDB 接口 ================= */
+function tmdbUrl(path,params){
+  const k=state.settings.tmdbKey;
+  const p=Object.assign({api_key:k,language:"zh-CN"},params||{});
+  const qs=Object.keys(p).map(k=>encodeURIComponent(k)+"="+encodeURIComponent(p[k])).join("&");
+  return "https://api.themoviedb.org/3"+path+"?"+qs;
+}
+async function tmdbSearch(q){
+  const r=await fetch(tmdbUrl("/search/tv",{query:q,include_adult:false}),{headers:{"Accept":"application/json"}});
+  if(r.status===401)throw new Error("KEY_INVALID");
+  if(!r.ok)throw new Error("HTTP_"+r.status);
+  const j=await r.json();
+  return (j.results||[]).map(t=>({
+    id:"tmdb-"+t.id, tmdbId:t.id, title:t.name||t.original_name, orig:t.original_name,
+    genre:(t.genre_ids&&t.genre_ids.length)?genreFromIds(t.genre_ids):"剧集",
+    status:t.first_air_date?"连载中":"未开播", rating:t.vote_average?Math.round(t.vote_average*10)/10:0,
+    network:"TMDB", color:gradientFor(t.name||""), poster:t.poster_path?("https://image.tmdb.org/t/p/w342"+t.poster_path):null,
+    overview:t.overview||"暂无简介。", firstAir:t.first_air_date, source:"tmdb"
+  }));
+}
+function genreFromIds(ids){const m={10759:"动作冒险",16:"动画",35:"喜剧",80:"犯罪",99:"纪录",18:"剧情",10751:"家庭",10765:"科幻奇幻",9648:"悬疑",10764:"真人秀",10766:"肥皂剧",10768:"战争政治",10763:"新闻"};for(const id of ids){if(m[id])return m[id];}return"剧集";}
+async function tmdbDetail(tmdbId){
+  const r=await fetch(tmdbUrl("/tv/"+tmdbId,{}),{headers:{"Accept":"application/json"}});
+  if(!r.ok)throw new Error("HTTP_"+r.status);
+  const t=await r.json();
+  const na=t.next_episode_to_air;
+  return {
+    id:"tmdb-"+t.id, tmdbId:t.id, title:t.name||t.original_name, orig:t.original_name,
+    genre:(t.genres&&t.genres[0])?t.genres[0].name:"剧集",
+    status:t.status==="Ended"?"已完结":(t.status==="Returning Series"?"连载中":"未开播"),
+    rating:t.vote_average?Math.round(t.vote_average*10)/10:0,
+    network:(t.networks&&t.networks[0])?t.networks[0].name:"TMDB",
+    color:gradientFor(t.name||""), poster:t.poster_path?("https://image.tmdb.org/t/p/w342"+t.poster_path):null,
+    backdrop:t.backdrop_path?("https://image.tmdb.org/t/p/w780"+t.backdrop_path):null,
+    overview:t.overview||"暂无简介。", firstAir:t.first_air_date,
+    nextAir:na?na.air_date+"T20:00:00":null,
+    nextEpLabel:na?("S"+pad(na.season_number)+"E"+pad(na.episode_number)):"",
+    nextEpName:na?na.name:"",
+    episodes:t.number_of_episodes||0, source:"tmdb"
+  };
+}
+async function syncTmdbFollowing(){
+  const ids=Object.keys(state.following).filter(id=>id.startsWith("tmdb-"));
+  if(!ids.length)return;
+  let ok=0;
+  await Promise.all(ids.map(async id=>{
+    const f=state.following[id];
+    try{const d=await tmdbDetail(f.tmdbId||id.replace("tmdb-",""));state.tmdbCache[id]=d;ok++;}catch(e){/* 忽略单部失败 */}
+  }));
+  save("zc_tmdb_cache",state.tmdbCache);
+  if(ok)toast("已同步 "+ok+" 部 TMDB 剧集更新","ok");
+}
+function gradientFor(seed){
+  const palettes=[["#ff5e7e","#ff9a3c"],["#5b8cff","#7c3aed"],["#34d399","#0ea5e9"],["#fbbf24","#ef4444"],["#f472b6","#8b5cf6"],["#22d3ee","#3b82f6"]];
+  let h=0;for(const c of seed)h=(h*31+c.charCodeAt(0))>>>0;
+  const p=palettes[h%palettes.length];return "linear-gradient(135deg,"+p[0]+","+p[1]+")";
+}
+
+/* ================= 渲染：日历 ================= */
+function renderCalendar(){
+  const cur=state.cursor;
+  $("#calTitle").textContent=cur.getFullYear()+"年"+(cur.getMonth()+1)+"月";
+  $("#calSub").textContent=state.calMode==="month"?"月视图 · 点击剧集查看详情":"周视图 · 近 7 天更新";
+  const body=$("#calBody");
+  if(state.calMode==="month"){
+    const y=cur.getFullYear(),m=cur.getMonth();
+    const first=new Date(y,m,1);const startWd=first.getDay();
+    const gridStart=addDays(first,-startWd);
+    const cells=[];
+    for(let i=0;i<42;i++){const d=addDays(gridStart,i);cells.push(d);}
+    const start=cells[0],end=addDays(cells[41],1);
+    const evs=eventsInRange(start,end);
+    const byDate={};evs.forEach(e=>{(byDate[e.date]=byDate[e.date]||[]).push(e);});
+    let html='<div class="cal-grid">';
+    WEEK_CN.forEach(w=>html+='<div class="cal-dow">'+w+'</div>');
+    const todayK=dkey(new Date());
+    cells.forEach(d=>{
+      const k=dkey(d);const list=byDate[k]||[];
+      const inMonth=d.getMonth()===m;
+      html+='<div class="cal-cell '+(inMonth?"":"other")+' '+(k===todayK?"today":"")+'" data-date="'+k+'">';
+      html+='<div class="cal-date"><span class="dnum">'+d.getDate()+'</span>'+(list.length?'<span class="chip" style="padding:1px 7px">'+list.length+'</span>':'')+'</div>';
+      html+='<div class="cal-events">';
+      list.slice(0,3).forEach(e=>{html+='<div class="ev" data-show="'+e.showId+'" title="'+esc(e.title)+'"><span class="t">'+e.time+'</span>'+esc(e.title)+'</div>';});
+      if(list.length>3)html+='<div class="ev more">+'+(list.length-3)+' 更多</div>';
+      html+='</div></div>';
+    });
+    html+='</div>';body.innerHTML=html;
+  }else{
+    const today=new Date();today.setHours(0,0,0,0);
+    const start=addDays(today,-(today.getDay()||6)); // 本周一
+    const days=[];for(let i=0;i<7;i++)days.push(addDays(start,i));
+    const evs=eventsInRange(days[0],addDays(days[6],1));
+    const byDate={};evs.forEach(e=>{(byDate[e.date]=byDate[e.date]||[]).push(e);});
+    const todayK=dkey(new Date());
+    let html='<div class="cal-week">';
+    days.forEach(d=>{
+      const k=dkey(d);const list=byDate[k]||[];
+      html+='<div class="week-col '+(k===todayK?"today":"")+'"><div class="wd">'+WEEK_CN[d.getDay()]+'<b>'+d.getDate()+'</b></div>';
+      list.forEach(e=>{html+='<div class="ev" data-show="'+e.showId+'" title="'+esc(e.title)+'"><span class="t">'+e.time+'</span>'+esc(e.title)+' · '+esc(e.epLabel)+'</div>';});
+      if(!list.length)html+='<div class="empty" style="padding:10px 4px">无更新</div>';
+      html+='</div>';
+    });
+    html+='</div>';body.innerHTML=html;
+  }
+  // 绑定事件
+  $$("#calBody [data-show]").forEach(el=>el.addEventListener("click",()=>openShow(el.dataset.show)));
+  renderCountdown();renderToday();
+}
+function renderCountdown(){
+  const list=Object.keys(state.following).map(getShow).filter(Boolean);
+  const withNext=list.map(s=>({s,next:nextAirOf(s)})).filter(x=>x.next).sort((a,b)=>a.next-b.next).slice(0,8);
+  const box=$("#countdownList");
+  if(!withNext.length){box.innerHTML='<div class="empty">还没有在追的剧集<br>去「发现」加入吧</div>';return;}
+  const now=Date.now();
+  box.innerHTML=withNext.map(({s,next})=>{
+    const ms=next.getTime()-now;const soon=ms<24*3600*1000;
+    return '<div class="count-item" data-show="'+s.id+'"><div class="count-cover" style="background:'+(s.color||gradientFor(s.title))+'">'+esc((s.title||"?").slice(0,1))+'</div>'+
+      '<div class="count-info"><div class="n">'+esc(s.title)+'</div><div class="m">'+esc(s.genre)+' · '+fmtDateTime(next.toISOString())+'</div></div>'+
+      '<div class="count-time '+(soon?"soon":"")+'">'+fmtCountdown(ms)+'</div></div>';
+  }).join("");
+  $$("#countdownList [data-show]").forEach(el=>el.addEventListener("click",()=>openShow(el.dataset.show)));
+}
+function renderToday(){
+  const now=new Date();const k=dkey(now);
+  const evs=eventsInRange(now,addDays(now,1)).filter(e=>e.date===k);
+  const box=$("#todayList");
+  if(!evs.length){box.innerHTML='<div class="empty">今天没有更新<br>好好休息，明天继续追～</div>';return;}
+  box.innerHTML=evs.map(e=>{const s=getShow(e.showId);return '<div class="count-item" data-show="'+e.showId+'"><div class="count-cover" style="background:'+(s?s.color:gradientFor(e.title))+'">'+esc(e.title.slice(0,1))+'</div><div class="count-info"><div class="n">'+esc(e.title)+'</div><div class="m">'+e.time+' · '+esc(e.epLabel)+'</div></div><div class="count-time">今日</div></div>';}).join("");
+  $$("#todayList [data-show]").forEach(el=>el.addEventListener("click",()=>openShow(el.dataset.show)));
+}
+
+/* ================= 渲染：我的追剧 ================= */
+function showCard(s){
+  const f=state.following[s.id]||{};
+  const next=nextAirOf(s);
+  const watched=f.watched||0;
+  const total=s.episodes||0;
+  const pct=total?Math.min(100,Math.round(watched/total*100)):0;
+  const statusMap={watching:["watching","在追"],done:["done","已看完"],plan:["","想看"]};
+  const[sc,sl]=statusMap[f.status]||["","在追"];
+  const poster=s.poster?'<img src="'+s.poster+'" alt="" loading="lazy" onerror="this.style.display=\'none\'">':'';
+  return '<div class="show-card" data-show="'+s.id+'">'+
+    '<div class="poster" style="background:'+(s.color||gradientFor(s.title))+'">'+poster+
+      '<span class="status-tag chip status-'+s.status+'">'+esc(s.status||"")+'</span>'+
+      (s.rating?'<span class="rating">★ '+s.rating+'</span>':'')+'</div>'+
+    '<div class="show-body"><div class="title">'+esc(s.title)+'</div>'+
+      '<div class="meta"><span class="chip genre">'+esc(s.genre||"")+'</span><span class="chip">'+esc(s.network||"")+'</span></div>'+
+      '<div class="next">'+(next?'下次更新 <b>'+fmtCountdown(next.getTime()-Date.now())+'</b>':'<span style="color:var(--mut)">暂无排期</span>')+'</div>'+
+      '<div class="progress-row">'+
+        '<button class="pbtn" data-act="minus" data-id="'+s.id+'" title="减少一集">−</button>'+
+        '<span class="progress-val">'+watched+(total?" / "+total:"")+' 集'+(total?' · '+pct+'%':'')+'</span>'+
+        '<button class="pbtn" data-act="plus" data-id="'+s.id+'" title="看完一集">+</button>'+
+        '<span class="mini-status '+sc+'" data-act="status" data-id="'+s.id+'">'+sl+'</span>'+
+      '</div></div></div>';
+}
+function renderFollowing(){
+  const q=state.followQuery.trim().toLowerCase();
+  let list=Object.keys(state.following).map(getShow).filter(Boolean);
+  if(q)list=list.filter(s=>(s.title+s.orig+s.genre).toLowerCase().includes(q));
+  if(state.followGenre)list=list.filter(s=>s.genre===state.followGenre);
+  if(state.followStatus)list=list.filter(s=>(state.following[s.id].status||"watching")===state.followStatus);
+  list.sort((a,b)=>{const na=nextAirOf(a),nb=nextAirOf(b);return (na?na.getTime():1e15)-(nb?nb.getTime():1e15);});
+  const grid=$("#followGrid");
+  if(!list.length){grid.innerHTML='<div class="empty" style="grid-column:1/-1">没有符合条件的剧集<br>去「发现」搜索并加入追剧吧</div>';return;}
+  grid.innerHTML=list.map(showCard).join("");
+  bindCardEvents(grid);
+}
+
+/* ================= 渲染：发现 ================= */
+function renderDiscover(){
+  const grid=$("#discoverGrid");
+  let list;
+  if(state.discoverResults){list=state.discoverResults;}
+  else{
+    list=allShows();
+    if(state.discoverQuery){const q=state.discoverQuery.toLowerCase();list=list.filter(s=>(s.title+s.orig+s.genre+s.overview).toLowerCase().includes(q));}
+  }
+  if(state.discoverGenre)list=list.filter(s=>s.genre===state.discoverGenre);
+  if(state.discoverSort==="rating")list.sort((a,b)=>(b.rating||0)-(a.rating||0));
+  else if(state.discoverSort==="name")list.sort((a,b)=>a.title.localeCompare(b.title,"zh"));
+  else list.sort((a,b)=>{const na=nextAirOf(a),nb=nextAirOf(b);return (na?na.getTime():1e15)-(nb?nb.getTime():1e15);});
+  if(!list.length){grid.innerHTML='<div class="empty" style="grid-column:1/-1">未找到相关剧集<br>配置 TMDB Key 后可搜索全球剧集</div>';return;}
+  grid.innerHTML=list.map(s=>{
+    const followed=isFollowing(s.id);
+    return '<div class="show-card" data-show="'+s.id+'">'+
+      '<div class="poster" style="background:'+(s.color||gradientFor(s.title))+'">'+(s.poster?'<img src="'+s.poster+'" loading="lazy" onerror="this.style.display=\'none\'">':'')+
+        '<span class="status-tag chip status-'+s.status+'">'+esc(s.status||"")+'</span>'+(s.rating?'<span class="rating">★ '+s.rating+'</span>':'')+'</div>'+
+      '<div class="show-body"><div class="title">'+esc(s.title)+'</div>'+
+        '<div class="meta"><span class="chip genre">'+esc(s.genre||"")+'</span><span class="chip">'+esc(s.network||"")+'</span></div>'+
+        '<div class="next" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">'+esc(s.overview||"")+'</div>'+
+        '<div class="progress-row"><button class="btn sm '+(followed?"":"primary")+'" data-act="follow" data-id="'+s.id+'">'+(followed?"✓ 已加入":"＋ 加入追剧")+'</button></div>'+
+      '</div></div>';
+  }).join("");
+  bindCardEvents(grid);
+}
+function bindCardEvents(root){
+  $$("[data-show]",root).forEach(card=>{
+    card.addEventListener("click",e=>{
+      if(e.target.closest("[data-act]"))return;
+      openShow(card.dataset.show);
+    });
+  });
+  $$("[data-act]",root).forEach(btn=>{
+    btn.addEventListener("click",e=>{
+      e.stopPropagation();
+      const id=btn.dataset.id,act=btn.dataset.act;
+      if(act==="plus")changeProgress(id,1);
+      else if(act==="minus")changeProgress(id,-1);
+      else if(act==="status")cycleStatus(id);
+      else if(act==="follow")toggleFollow(id);
+    });
+  });
+}
+function changeProgress(id,delta){
+  const f=state.following[id];if(!f)return;
+  const s=getShow(id);const total=s&&s.episodes?s.episodes:9999;
+  f.watched=Math.max(0,Math.min(total,(f.watched||0)+delta));
+  if(f.watched>0&&f.status==="plan")f.status="watching";
+  if(s&&s.episodes&&f.watched>=s.episodes)f.status="done";
+  save("zc_following",state.following);renderFollowing();renderCountdown();
+  toast("已看 "+f.watched+" 集","ok");
+}
+function cycleStatus(id){
+  const f=state.following[id];if(!f)return;
+  const order=["watching","done","plan"];
+  f.status=order[(order.indexOf(f.status||"watching")+1)%3];
+  save("zc_following",state.following);renderFollowing();
+  toast("状态："+({watching:"在追",done:"已看完",plan:"想看"})[f.status]);
+}
+function toggleFollow(id){
+  if(state.following[id]){
+    delete state.following[id];save("zc_following",state.following);
+    toast("已移出追剧");
+  }else{
+    state.following[id]={status:"watching",watched:0,addedAt:Date.now(),source:id.startsWith("tmdb-")?"tmdb":"demo"};
+    const found=(state.discoverResults||[]).find(s=>s.id===id);
+    if(found){state.tmdbCache[id]=found;}
+    save("zc_following",state.following);
+    if(found){save("zc_tmdb_cache",state.tmdbCache);}
+    toast("已加入追剧","ok");
+    if(id.startsWith("tmdb-")&&!(state.tmdbCache[id]&&state.tmdbCache[id].nextAir)){
+      tmdbDetail(id.replace("tmdb-","")).then(d=>{state.tmdbCache[id]=d;save("zc_tmdb_cache",state.tmdbCache);renderAll();}).catch(()=>{});
+    }
+  }
+  renderAll();
+}
+
+/* ================= 详情弹窗 ================= */
+function openShow(id){
+  const s=getShow(id);if(!s){toast("剧集数据不存在");return;}
+  const f=state.following[id]||{};
+  const next=nextAirOf(s);
+  const followed=isFollowing(id);
+  const total=s.episodes||0;const watched=f.watched||0;
+  const heroBg=s.backdrop?('style="background-image:url('+s.backdrop+')"'):'';
+  const heroPh=s.backdrop?'':'<div class="ph" style="background:'+(s.color||gradientFor(s.title))+'">'+esc(s.title.slice(0,1))+'</div>';
+  const statusOpts=[["watching","在追"],["done","已看完"],["plan","想看"]].map(([v,l])=>'<option value="'+v+'" '+(f.status===v?"selected":"")+'>'+l+'</option>').join("");
+  $("#modalBox").innerHTML=
+    '<div class="modal-hero">'+(s.backdrop?'<div class="bg" '+heroBg+'></div>':'')+heroPh+
+      '<button class="modal-close" id="modalClose">✕</button>'+
+      '<div class="hero-info"><h3>'+esc(s.title)+'</h3><div class="meta">'+
+        '<span class="chip genre">'+esc(s.genre||"")+'</span><span class="chip status-'+s.status+'">'+esc(s.status||"")+'</span>'+
+        (s.rating?'<span class="chip" style="color:var(--gold)">★ '+s.rating+'</span>':'')+
+        '<span class="chip">'+esc(s.network||"")+'</span></div></div></div>'+
+    '<div class="modal-body">'+
+      (next?'<div class="kv"><span class="k">下次更新</span><span class="v" style="color:var(--pri2)">'+fmtDateTime(next.toISOString())+'（'+fmtCountdown(next.getTime()-Date.now())+'）</span></div>':'<div class="kv"><span class="k">更新排期</span><span class="v">暂无未来排期</span></div>')+
+      (s.nextEpLabel?'<div class="kv"><span class="k">下一集</span><span class="v">'+esc(s.nextEpLabel)+(s.nextEpName?" · "+esc(s.nextEpName):"")+'</span></div>':'')+
+      '<p class="overview">'+esc(s.overview||"暂无简介。")+'</p>'+
+      (followed?'<div class="progress-big"><button class="pbtn" id="mMinus">−</button><span class="pv">已看 '+watched+(total?" / "+total:"")+' 集</span><button class="pbtn" id="mPlus">＋</button>'+
+        '<select class="select" id="mStatus" style="margin-left:auto">'+statusOpts+'</select></div>':'')+
+      '<div class="modal-actions">'+
+        (followed?'<button class="btn" id="mUnfollow">移出追剧</button>':'<button class="btn primary" id="mFollow">＋ 加入追剧</button>')+
+        (s.id.startsWith("tmdb-")?'<a class="btn" href="https://www.themoviedb.org/tv/'+s.tmdbId+'" target="_blank" rel="noopener">在 TMDB 查看 ↗</a>':'')+
+      '</div></div>';
+  $("#modalMask").classList.add("show");
+  $("#modalClose").onclick=closeModal;
+  if(followed){
+    $("#mPlus").onclick=()=>{changeProgress(id,1);openShow(id);};
+    $("#mMinus").onclick=()=>{changeProgress(id,-1);openShow(id);};
+    $("#mStatus").onchange=e=>{f.status=e.target.value;save("zc_following",state.following);renderAll();toast("状态已更新");};
+    $("#mUnfollow").onclick=()=>{toggleFollow(id);closeModal();};
+  }else{
+    $("#mFollow").onclick=()=>{toggleFollow(id);openShow(id);};
+  }
+}
+function closeModal(){$("#modalMask").classList.remove("show");}
+$("#modalMask").addEventListener("click",e=>{if(e.target.id==="modalMask")closeModal();});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal();});
+
+/* ================= 设置 ================= */
+function renderSettings(){
+  $("#tmdbKey").value=state.settings.tmdbKey||"";
+  $("#statFollow").textContent=Object.keys(state.following).length+" 部";
+  $("#statCache").textContent=Object.keys(state.tmdbCache).length+" 部";
+  $("#statSource").textContent=state.settings.tmdbKey?"TMDB 已配置":"内置示例";
+  updateSrcBadge();
+}
+function updateSrcBadge(){
+  const b=$("#srcBadge");
+  if(state.settings.tmdbKey){b.textContent="TMDB 已连接";b.classList.add("live");}
+  else{b.textContent="示例数据";b.classList.remove("live");}
+}
+$("#saveKeyBtn").onclick=()=>{
+  const k=$("#tmdbKey").value.trim();
+  state.settings.tmdbKey=k;save("zc_settings",state.settings);
+  updateSrcBadge();toast(k?"Key 已保存到本浏览器":"已清除 Key",k?"ok":"");
+  if(k){syncTmdbFollowing().then(()=>renderAll());}
+};
+$("#clearKeyBtn").onclick=()=>{$("#tmdbKey").value="";state.settings.tmdbKey="";save("zc_settings",state.settings);updateSrcBadge();toast("已清除 Key");};
+$("#testKeyBtn").onclick=async()=>{
+  const k=$("#tmdbKey").value.trim();
+  if(!k){toast("请先粘贴 API Key","err");return;}
+  const btn=$("#testKeyBtn");btn.disabled=true;btn.textContent="测试中…";
+  try{
+    const r=await fetch("https://api.themoviedb.org/3/configuration?api_key="+encodeURIComponent(k));
+    if(r.ok){toast("连接成功，Key 有效","ok");}
+    else if(r.status===401){toast("Key 无效或未激活","err");}
+    else toast("连接失败 HTTP "+r.status,"err");
+  }catch(e){toast("网络无法访问 TMDB，请检查代理","err");}
+  finally{btn.disabled=false;btn.textContent="测试连接";}
+};
+$("#exportBtn").onclick=()=>{
+  const data={following:state.following,tmdbCache:state.tmdbCache,settings:state.settings,exportedAt:new Date().toISOString()};
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="追剧日历备份-"+dkey(new Date())+".json";a.click();URL.revokeObjectURL(a.href);
+  toast("已导出 JSON 备份","ok");
+};
+$("#importBtn").onclick=()=>$("#importFile").click();
+$("#importFile").onchange=e=>{
+  const file=e.target.files[0];if(!file)return;
+  const rd=new FileReader();
+  rd.onload=()=>{try{const d=JSON.parse(rd.result);
+    if(d.following)state.following=d.following;
+    if(d.tmdbCache)state.tmdbCache=d.tmdbCache;
+    if(d.settings)state.settings=Object.assign(state.settings,d.settings);
+    save("zc_following",state.following);save("zc_tmdb_cache",state.tmdbCache);save("zc_settings",state.settings);
+    renderAll();toast("导入成功","ok");
+  }catch(err){toast("文件格式错误","err");}};
+  rd.readAsText(file);e.target.value="";
+};
+$("#resetBtn").onclick=()=>{
+  if(!confirm("确定重置为内置示例追剧吗？你的收藏与观看进度将被清空（TMDB Key 保留）。"))return;
+  state.following={};save("zc_following",state.following);
+  DEMO.forEach(s=>{state.following[s.id]={status:"watching",watched:0,addedAt:Date.now(),source:"demo"};});
+  save("zc_following",state.following);renderAll();toast("已重置为示例追剧","ok");
+};
+
+/* ================= 视图切换与事件 ================= */
+function switchView(v){
+  state.view=v;
+  $$(".tab").forEach(t=>t.classList.toggle("active",t.dataset.view===v));
+  $$(".view").forEach(x=>x.classList.remove("active"));
+  $("#view-"+v).classList.add("active");
+  if(v==="calendar")renderCalendar();
+  if(v==="following")renderFollowing();
+  if(v==="discover")renderDiscover();
+  if(v==="settings")renderSettings();
+}
+$$(".tab").forEach(t=>t.addEventListener("click",()=>switchView(t.dataset.view)));
+$("#prevBtn").onclick=()=>{if(state.calMode==="month"){state.cursor.setMonth(state.cursor.getMonth()-1);}else{state.cursor=addDays(state.cursor,-7);}renderCalendar();};
+$("#nextBtn").onclick=()=>{if(state.calMode==="month"){state.cursor.setMonth(state.cursor.getMonth()+1);}else{state.cursor=addDays(state.cursor,7);}renderCalendar();};
+$("#calTodayBtn").onclick=()=>{state.cursor=new Date();renderCalendar();};
+$("#todayBtn").onclick=()=>{state.cursor=new Date();switchView("calendar");};
+$$("#viewSeg button").forEach(b=>b.addEventListener("click",()=>{
+  state.calMode=b.dataset.mode;$$("#viewSeg button").forEach(x=>x.classList.toggle("on",x===b));renderCalendar();
+}));
+$("#followSearch").addEventListener("input",debounce(e=>{state.followQuery=e.target.value;renderFollowing();},200));
+$("#followGenre").onchange=e=>{state.followGenre=e.target.value;renderFollowing();};
+$("#followStatus").onchange=e=>{state.followStatus=e.target.value;renderFollowing();};
+$("#discoverGenre").onchange=e=>{state.discoverGenre=e.target.value;renderDiscover();};
+$("#discoverSort").onchange=e=>{state.discoverSort=e.target.value;renderDiscover();};
+const doDiscover=debounce(async()=>{
+  const q=$("#discoverSearch").value.trim();state.discoverQuery=q;
+  if(!q){state.discoverResults=null;renderDiscover();return;}
+  if(state.settings.tmdbKey){
+    state.discoverLoading=true;$("#discoverSub").textContent="正在搜索 TMDB…";
+    try{state.discoverResults=await tmdbSearch(q);}
+    catch(e){state.discoverResults=null;toast(e.message==="KEY_INVALID"?"TMDB Key 无效":"搜索失败，请检查网络/代理","err");}
+    state.discoverLoading=false;$("#discoverSub").textContent="搜索结果来自 TMDB";
+  }else{
+    state.discoverResults=null;
+  }
+  renderDiscover();
+},420);
+$("#discoverSearch").addEventListener("input",doDiscover);
+
+function renderAll(){renderCalendar();renderFollowing();renderDiscover();renderSettings();}
+
+/* ================= 初始化 ================= */
+renderAll();
+// 每分钟刷新倒计时
+setInterval(()=>{if(state.view==="calendar"){renderCountdown();renderToday();}else if(state.view==="following"){renderFollowing();}},60000);
+// 若已配置 Key 且有 TMDB 关注，后台同步
+if(state.settings.tmdbKey){syncTmdbFollowing().then(()=>renderAll()).catch(()=>{});}
+</script>
 </body>
 </html>
