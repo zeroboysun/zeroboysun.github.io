@@ -877,9 +877,17 @@ const BUILTIN_VIP_SCHEDULE=[
 function vipWeekday(date){return (date.getDay()+6)%7+1;} // 周一=1 … 周日=7
 function vipItemsForDate(date){
   const wd=vipWeekday(date);
-  const all=BUILTIN_VIP_SCHEDULE.map(it=>Object.assign({_builtin:true},it))
-    .concat((Array.isArray(state.vipSchedule)?state.vipSchedule:[]).map(it=>Object.assign({_builtin:false},it)));
-  return all.filter(it=>Number(it.weekday)===wd);
+  const builtin=BUILTIN_VIP_SCHEDULE.map(it=>Object.assign({_builtin:true},it));
+  const manual=(Array.isArray(state.vipSchedule)?state.vipSchedule:[]).map(it=>Object.assign({_builtin:false},it));
+  // 同平台+同剧名+同星期视为同一条：内置优先，手动重复项跳过，避免日历重复卡片
+  const seen=new Set();const out=[];
+  builtin.concat(manual).forEach(it=>{
+    if(Number(it.weekday)!==wd)return;
+    const key=(it.platform||"")+"|"+String(it.title||"").trim().replace(/\s+/g,"")+"|"+Number(it.weekday);
+    if(seen.has(key))return;
+    seen.add(key);out.push(it);
+  });
+  return out;
 }
 const vipCoverCache=load("zc_vip_cover_cache",{});
 function vipTierLabel(it){
