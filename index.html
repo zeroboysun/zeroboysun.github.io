@@ -786,7 +786,7 @@ function dayCardHtml(e){
   const ds=String(e.date||"").replace(/-/g,"/");
   const sub=(e.epLabel?'<span class="dp-ep">'+esc(e.epLabel)+'</span>':'')+esc(ds)+(e.time?(" "+esc(e.time)):"")+" 更新";
   return '<div class="dp-card'+(followed?' followed':'')+'" data-show="'+e.showId+'" title="'+esc(e.title)+'">'
-    +'<div class="dp-poster" data-show="'+e.showId+'">'+poster
+    +'<div class="dp-poster">'+poster
     +'<span class="dp-star" data-follow="'+e.showId+'" title="'+(followed?'点击移出追剧':'点击加入追剧')+'">★</span></div>'
     +'<div class="dp-name">'+esc(e.title)+'</div>'
     +'<div class="dp-sub">'+sub+'</div></div>';
