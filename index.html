@@ -163,7 +163,8 @@ header.top{position:sticky;top:0;z-index:50;background:rgba(13,16,23,.86);backdr
 .vip-top{display:flex;align-items:center;justify-content:space-between;gap:6px;position:relative;z-index:2}
 .vip-platform{font-size:10.5px;font-weight:800;color:#fff;background:rgba(0,0,0,.42);padding:3px 7px;border-radius:999px;backdrop-filter:blur(3px);white-space:nowrap}
 .vip-tier{font-size:10.5px;font-weight:900;color:#1a1206;background:linear-gradient(135deg,#ffe08a,#ffb347);padding:3px 7px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 8px rgba(255,179,71,.4)}
-.vip-ph{position:absolute;inset:0;display:grid;place-items:center;font-size:46px;font-weight:900;color:rgba(255,255,255,.92);text-shadow:0 4px 14px rgba(0,0,0,.45);z-index:1}
+.vip-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
+.vip-ph{position:absolute;inset:0;display:grid;place-items:center;font-size:46px;font-weight:900;color:rgba(255,255,255,.92);text-shadow:0 4px 14px rgba(0,0,0,.45);z-index:0}
 .vip-bottom{position:relative;z-index:2;display:flex;flex-direction:column;gap:2px}
 .vip-time{font-size:12px;font-weight:800;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.7)}
 .vip-note{font-size:10.5px;color:rgba(255,255,255,.85);text-shadow:0 1px 3px rgba(0,0,0,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -450,7 +451,7 @@ footer.foot a{color:var(--sub)}
       </div>
       <div class="panel">
         <h3><span class="dot"></span>国漫会员提前看 · 腾讯 / 优酷 / 爱奇艺</h3>
-        <p class="hint" style="margin:0 0 12px">内置热门国漫的 VIP/SVIP 周更规则（来源平台频道页与官方追番日历，平台可能调整，以实际上线为准）；可手动添加你追的剧，按星期在日历当天显示「会员抢先」卡片，点击跳转平台搜索。数据仅存本浏览器。</p>
+        <p class="hint" style="margin:0 0 12px">内置腾讯 / 优酷 / 爱奇艺 / 哔哩哔哩热门国漫的<b>会员提前看（SVIP / 大会员抢先）</b>周更时间（来源平台频道页与官方追番日历，平台可能调整，以播放页为准）；日历只显示「抢先」时间，普通 VIP 正片时间写在卡片备注里。可手动添加你追的剧，按星期在日历当天显示封面卡片，点击跳转平台搜索。数据仅存本浏览器。</p>
         <div class="field">
           <label>剧名</label>
           <input type="text" id="vipTitle" placeholder="例如：仙逆 / 沧元图 / 师兄啊师兄">
@@ -460,6 +461,7 @@ footer.foot a{color:var(--sub)}
             <option value="tencent">腾讯视频</option>
             <option value="youku">优酷</option>
             <option value="iqiyi">爱奇艺</option>
+            <option value="bilibili">哔哩哔哩</option>
           </select>
           <select id="vipTier" style="flex:1;min-width:120px">
             <option value="SVIP">SVIP 抢先</option>
@@ -850,18 +852,27 @@ async function loadMikanUpdates(){
 const VIP_PLATFORMS={
   tencent:{name:"腾讯视频",color:"#ff6022",search:q=>"https://v.qq.com/x/search/?q="+encodeURIComponent(q)},
   youku:{name:"优酷",color:"#1ab7e6",search:q=>"https://so.youku.com/search_video/q_"+encodeURIComponent(q)},
-  iqiyi:{name:"爱奇艺",color:"#00be06",search:q=>"https://so.iqiyi.com/so/q_"+encodeURIComponent(q)}
+  iqiyi:{name:"爱奇艺",color:"#00be06",search:q=>"https://so.iqiyi.com/so/q_"+encodeURIComponent(q)},
+  bilibili:{name:"哔哩哔哩",color:"#00a1d6",search:q=>"https://search.bilibili.com/all?keyword="+encodeURIComponent(q)}
 };
-// 内置热门国漫会员周更规则（来源：平台动漫频道页 / 官方微博追番日历，2026-12 核实；平台可能调整，以实际上线为准）
-// weekday: 1=周一 … 7=周日；tier: SVIP=抢先 / VIP=会员更新 / 超前点播
+// 内置热门国漫「会员提前看」周更规则（来源：平台频道页 / 官方微博追番日历，2026-12 核实；平台可能调整，以播放页为准）
+// weekday: 1=周一 … 7=周日；tier: SVIP=抢先 / VIP=会员更新 / 超前点播；tag=卡片主标签；cover=Bangumi 海报直链
+// 只收录「提前看 / 抢先」条目；普通 VIP 正片时间写进 note，不单独占卡
 const BUILTIN_VIP_SCHEDULE=[
-  {title:"仙逆",platform:"tencent",tier:"SVIP",weekday:7,time:"18:00",note:"SVIP 抢先 1 天",source:"腾讯视频频道页"},
-  {title:"仙逆",platform:"tencent",tier:"VIP",weekday:1,time:"10:00",note:"VIP 每周一更新",source:"腾讯视频频道页"},
-  {title:"遮天",platform:"tencent",tier:"SVIP",weekday:2,time:"18:00",note:"SVIP 抢先解锁",source:"遮天动画官微 2026-12"},
-  {title:"遮天",platform:"tencent",tier:"VIP",weekday:3,time:"10:00",note:"VIP 每周三更新",source:"遮天动画官微 2026-12"},
-  {title:"武动乾坤 第7季",platform:"tencent",tier:"SVIP",weekday:6,time:"18:00",note:"SVIP 周六更新",source:"腾讯视频频道页"},
-  {title:"武动乾坤 第7季",platform:"tencent",tier:"VIP",weekday:7,time:"10:00",note:"VIP 周日更新",source:"腾讯视频频道页"},
-  {title:"李熊猫",platform:"iqiyi",tier:"VIP",weekday:3,time:"09:00",note:"会员抢先看 2 集",source:"爱奇艺动漫页 2026-10"}
+  // 腾讯视频 SVIP 抢先（VIP 正片时间见 note）
+  {title:"仙逆",platform:"tencent",tier:"SVIP",weekday:7,time:"18:00",tag:"SVIP 抢先",note:"SVIP 抢先 1 天 · VIP 周一 10:00 正片",cover:"https://lain.bgm.tv/pic/cover/l/4c/12/345802_d9vBf.jpg",source:"腾讯视频频道页 2026-12"},
+  {title:"遮天",platform:"tencent",tier:"SVIP",weekday:2,time:"18:00",tag:"SVIP 抢先",note:"SVIP 抢先解锁 · VIP 周三 10:00 正片",cover:"https://lain.bgm.tv/pic/cover/l/3f/59/345768_SNN2b.jpg",source:"遮天动画官微 2026-12"},
+  {title:"武动乾坤 第7季",platform:"tencent",tier:"SVIP",weekday:6,time:"18:00",tag:"SVIP 抢先",note:"SVIP 周六抢先 · VIP 周日 10:00 正片",cover:"https://lain.bgm.tv/pic/cover/l/b8/bd/576733_Dgzds.jpg",source:"武动乾坤官微 2026-12"},
+  // 优酷 SVIP 抢先
+  {title:"沧元图",platform:"youku",tier:"SVIP",weekday:5,time:"10:00",tag:"SVIP 抢先",note:"SVIP 周五抢先 · 次日周六 VIP 可看",cover:"https://lain.bgm.tv/pic/cover/l/a2/4a/575244_8OmeD.jpg",source:"沧元图官微 2026-12"},
+  {title:"师兄啊师兄",platform:"youku",tier:"SVIP",weekday:3,time:"10:00",tag:"SVIP 抢先",note:"SVIP 周三抢先看",cover:"https://lain.bgm.tv/pic/cover/l/5a/af/497026_mpXsx.jpg",source:"玄机科技 2026-10"},
+  // 爱奇艺 会员抢先
+  {title:"李熊猫",platform:"iqiyi",tier:"VIP",weekday:3,time:"09:00",tag:"会员抢先看",note:"会员抢先看 2 集",cover:"",source:"爱奇艺动漫页 2026-10"},
+  // 哔哩哔哩 大会员抢先（B站独家国创；具体抢先权益以 B站播放页为准）
+  {title:"牧神记",platform:"bilibili",tier:"SVIP",weekday:7,time:"11:00",tag:"大会员抢先",note:"B站独家 · 大会员抢先以播放页为准",cover:"https://lain.bgm.tv/pic/cover/l/a8/a9/456159_423P3.jpg",source:"哔哩哔哩国创 2026-12"},
+  {title:"凡人修仙传 第五季",platform:"bilibili",tier:"SVIP",weekday:6,time:"11:00",tag:"大会员抢先",note:"B站独家 · 大会员抢先以播放页为准",cover:"https://lain.bgm.tv/pic/cover/l/ac/c9/607915_RBL8u.jpg",source:"哔哩哔哩国创 2026-12"},
+  {title:"镇魂街 第五季",platform:"bilibili",tier:"SVIP",weekday:5,time:"11:00",tag:"大会员抢先",note:"B站独家 · 大会员抢先以播放页为准",cover:"https://lain.bgm.tv/pic/cover/l/15/95/516076_X181q.jpg",source:"镇魂街官微 2026-12"},
+  {title:"第一序列 第二季",platform:"bilibili",tier:"SVIP",weekday:4,time:"11:00",tag:"大会员抢先",note:"12月17日开播 · 大会员抢先以播放页为准",cover:"https://lain.bgm.tv/pic/cover/l/a5/4a/461585_C8yxC.jpg",source:"哔哩哔哩国创 2026-12"}
 ];
 function vipWeekday(date){return (date.getDay()+6)%7+1;} // 周一=1 … 周日=7
 function vipItemsForDate(date){
@@ -870,14 +881,32 @@ function vipItemsForDate(date){
     .concat((Array.isArray(state.vipSchedule)?state.vipSchedule:[]).map(it=>Object.assign({_builtin:false},it)));
   return all.filter(it=>Number(it.weekday)===wd);
 }
+const vipCoverCache=load("zc_vip_cover_cache",{});
+function vipTierLabel(it){
+  if(it.tag)return it.tag;
+  if(it.platform==="bilibili"){
+    if(it.tier==="SVIP")return "大会员抢先";
+    if(it.tier==="超前点播")return "超前点播";
+    return "大会员更新";
+  }
+  if(it.tier==="SVIP")return "SVIP 抢先";
+  if(it.tier==="超前点播")return "超前点播";
+  return "VIP 更新";
+}
 function vipDayCardHtml(it){
   const p=VIP_PLATFORMS[it.platform]||VIP_PLATFORMS.tencent;
-  const tierLabel=it.tier==="SVIP"?"SVIP 抢先":(it.tier==="超前点播"?"超前点播":"VIP 更新");
+  const tierLabel=vipTierLabel(it);
   const wdName=["周一","周二","周三","周四","周五","周六","周日"][Number(it.weekday)-1]||"";
   const url=p.search(it.title);
   const note=it.note||(it.tier==="SVIP"?"会员抢先看":"会员更新");
-  return '<a class="dp-card vip-card" href="'+url+'" target="_blank" rel="noopener" title="'+esc(it.title)+' · '+p.name+' '+esc(wdName)+' '+esc(it.time||"")+'">'
+  const cached=vipCoverCache[it.title];
+  const cover=it.cover||(cached||"");
+  const img=cover
+    ? '<img class="vip-img" src="'+esc(cover)+'" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">'
+    : '<img class="vip-img" data-vip-cover="'+esc(it.title)+'" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">';
+  return '<a class="dp-card vip-card" data-vip-title="'+esc(it.title)+'" href="'+url+'" target="_blank" rel="noopener" title="'+esc(it.title)+' · '+p.name+' '+esc(wdName)+' '+esc(it.time||"")+'">'
     +'<div class="dp-poster vip-poster" style="background:linear-gradient(155deg,'+p.color+' 0%,#141826 78%)">'
+    +img
     +'<span class="vip-ph">'+esc(String(it.title).slice(0,1))+'</span>'
     +'<div class="vip-top"><span class="vip-platform">'+p.name+'</span><span class="vip-tier">'+tierLabel+'</span></div>'
     +'<div class="vip-bottom"><span class="vip-time">'+esc(wdName)+' '+esc(it.time||"")+'</span>'
@@ -886,6 +915,34 @@ function vipDayCardHtml(it){
     +'<div class="dp-name">'+esc(it.title)+'</div>'
     +'<div class="dp-sub"><span class="dp-ep" style="color:'+p.color+'">'+p.name+'</span>'+esc(tierLabel)+'</div>'
     +'</a>';
+}
+// 手动条目无内置封面时，按剧名走 Bangumi 搜索补海报（CORS 开放、无需 Key），结果缓存本地
+async function resolveVipCover(title){
+  if(Object.prototype.hasOwnProperty.call(vipCoverCache,title))return vipCoverCache[title];
+  try{
+    const r=await fetch("https://api.bgm.tv/search/subject/"+encodeURIComponent(title)+"?type=2&responseGroup=small",{headers:{"Accept":"application/json"}});
+    if(!r.ok)throw new Error("bgm "+r.status);
+    const j=await r.json();
+    const list=j.list||j.results||[];
+    if(!list.length)throw new Error("empty");
+    const key=title.replace(/第[一二三四五六七八九十\d]+季/g,"").replace(/[\s·:：]/g,"");
+    let best=list[0];
+    const hit=list.find(x=>{const cn=String(x.name_cn||"")+String(x.name||"");return cn.replace(/[\s·:：]/g,"").includes(key.slice(0,2));});
+    if(hit)best=hit;
+    const u=best&&best.images&&(best.images.large||best.images.common);
+    const url=u?String(u).replace(/^http:\/\//,"https://"):"";
+    vipCoverCache[title]=url;save("zc_vip_cover_cache",vipCoverCache);
+    return url;
+  }catch(e){vipCoverCache[title]="";save("zc_vip_cover_cache",vipCoverCache);return "";}
+}
+function hydrateVipCovers(box){
+  if(!box)return;
+  $$("#dayDetail [data-vip-title]").forEach(card=>{
+    const img=card.querySelector("img.vip-img");
+    if(!img||img.getAttribute("src"))return;
+    const title=card.dataset.vipTitle;
+    resolveVipCover(title).then(u=>{if(u&&img.isConnected){img.src=u;img.style.display="";}});
+  });
 }
 function renderVipList(){
   const box=$("#vipList");if(!box)return;
@@ -1219,6 +1276,7 @@ function renderDayDetail(){
   box.innerHTML=html;
   $$("#dayDetail [data-show]").forEach(el=>el.addEventListener("click",()=>openShow(el.dataset.show)));
   $$("#dayDetail [data-follow]").forEach(el=>el.addEventListener("click",ev=>{ev.stopPropagation();toggleFollow(el.dataset.follow);}));
+  hydrateVipCovers(box);
 }
 function coverHtml(s){
   const t=(s&&s.title)||"?";
