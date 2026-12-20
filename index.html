@@ -71,10 +71,26 @@ header.top{position:sticky;top:0;z-index:50;background:rgba(13,16,23,.86);backdr
 .cal-date{font-size:12.5px;font-weight:700;color:var(--sub);display:flex;align-items:center;justify-content:space-between}
 .cal-cell.today .cal-date .dnum{background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px}
 .cal-events{display:flex;flex-direction:column;gap:3px;overflow:hidden}
-.ev{font-size:11px;line-height:1.3;padding:3px 6px;border-radius:6px;background:var(--card);border-left:3px solid var(--pri);cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;transition:.12s}
+.ev{display:flex;align-items:center;gap:6px;font-size:11px;line-height:1.3;padding:3px 5px;border-radius:6px;background:var(--card);border-left:3px solid var(--pri);cursor:pointer;transition:.12s}
 .ev:hover{background:var(--card2);transform:translateX(1px)}
+.ev-body{min-width:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ev .t{color:var(--mut);font-size:10px;margin-right:4px}
 .ev.more{background:none;border-left:none;color:var(--blue);font-weight:700;padding-left:4px}
+.ev-cover{position:relative;flex:0 0 auto;width:24px;height:34px;border-radius:4px;overflow:hidden;background:linear-gradient(135deg,var(--blue),var(--pri));display:flex;align-items:center;justify-content:center;font-size:11px;color:#fff;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+.ev-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.ev-star{position:absolute;top:0;right:0;font-size:9px;line-height:1;color:#fbbf24;text-shadow:0 0 3px rgba(0,0,0,.95);pointer-events:none}
+.ev-cover:not(.followed) .ev-star{display:none}
+/* 日历侧栏：大陆/日本动漫推荐封面墙 */
+.anime-rec-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.anime-rec{position:relative;aspect-ratio:2/3;border-radius:8px;overflow:hidden;cursor:pointer;background:var(--card2);border:1px solid var(--line);transition:.14s}
+.anime-rec:hover{transform:translateY(-2px);border-color:var(--pri)}
+.anime-rec img{width:100%;height:100%;object-fit:cover;display:block}
+.anime-rec .ph{width:100%;height:100%;display:grid;place-items:center;font-size:18px;color:#fff}
+.anime-rec .rec-star{position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;background:rgba(0,0,0,.6);display:grid;place-items:center;font-size:12px;color:#fbbf24;opacity:0;transition:.15s;z-index:2}
+.anime-rec.followed .rec-star{opacity:1}
+.anime-rec:hover .rec-star{opacity:1}
+.anime-rec .rec-name{position:absolute;left:0;right:0;bottom:0;padding:14px 5px 4px;font-size:10px;line-height:1.2;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.88));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:1}
+@media(max-width:980px){.anime-rec-grid{grid-template-columns:repeat(3,1fr)}}
 .cal-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;overflow:visible}
 .week-col{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:8px;min-height:320px;min-width:0;display:flex;flex-direction:column;gap:6px}
 .week-col.today{border-color:var(--pri)}
@@ -242,6 +258,10 @@ footer.foot a{color:var(--sub)}
           <h3><span class="dot"></span>今日更新</h3>
           <div id="todayList"></div>
         </div>
+        <div class="panel">
+          <h3><span class="dot"></span>动漫推荐 · 大陆 / 日本</h3>
+          <div id="animeRecList" class="anime-rec-grid"></div>
+        </div>
       </aside>
     </div>
   </section>
@@ -374,6 +394,7 @@ const dkey=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const parseKey=k=>{const[a,b,c]=k.split("-").map(Number);return new Date(a,b-1,c);};
 const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x;};
 const WEEK_CN=["周日","周一","周二","周三","周四","周五","周六"];
+const WEEK_CN_MON=["周一","周二","周三","周四","周五","周六","周日"]; // 中式周历：周一开头
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
 function load(k,fb){try{const v=localStorage.getItem(k);return v?JSON.parse(v):fb;}catch(e){return fb;}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
@@ -406,7 +427,8 @@ const state={
   followQuery:"", followGenre:"", followStatus:"",
   discoverResults:null, discoverLoading:false,
   discoverRegion:"all", discoverPage:0, discoverTotalPages:1, discoverHasMore:false,
-  animeSub:"all"
+  animeSub:"all",
+  animeRec:[], animeRecLoaded:false, animeRecLoading:false
 };
 // 首次使用：把示例剧默认加入追剧
 if(Object.keys(state.following).length===0){
@@ -548,12 +570,12 @@ function regionFromCountries(cs){
   if(["US","GB","CA","AU","NZ","IE","FR","DE","IT","ES","NL","SE","NO","DK","FI","BE","CH","AT","PL","RU"].some(c=>set.has(c)))return"欧美剧";
   return"欧美剧";
 }
-async function fetchRegionPage(region,page){
+async function fetchRegionPage(region,page,subOverride){
   let path,params;
   if(region==="all"){path="/trending/tv/week";params={page:page};}
   else if(region==="anime"){
     path="/discover/tv";
-    const sub=state.animeSub||"all";
+    const sub=subOverride||state.animeSub||"all";
     const country=sub==="mainland"?"CN":(sub==="japan"?"JP":"CN|JP");
     params={page:page,sort_by:"popularity.desc",include_adult:false,with_origin_country:country,with_genres:"16"};
   }
@@ -676,14 +698,14 @@ function renderCalendar(){
   if(state.calMode==="month"){
     const y=cur.getFullYear(),m=cur.getMonth();
     const first=new Date(y,m,1);const startWd=first.getDay();
-    const gridStart=addDays(first,-startWd);
+    const gridStart=addDays(first,-((startWd+6)%7)); // 周一为一周起点
     const cells=[];
     for(let i=0;i<42;i++){const d=addDays(gridStart,i);cells.push(d);}
     const start=cells[0],end=addDays(cells[41],1);
     const evs=eventsInRange(start,end);
     const byDate={};evs.forEach(e=>{(byDate[e.date]=byDate[e.date]||[]).push(e);});
     let html='<div class="cal-grid">';
-    WEEK_CN.forEach(w=>html+='<div class="cal-dow">'+w+'</div>');
+    WEEK_CN_MON.forEach(w=>html+='<div class="cal-dow">'+w+'</div>');
     const todayK=dkey(new Date());
     cells.forEach(d=>{
       const k=dkey(d);const list=byDate[k]||[];
@@ -691,7 +713,7 @@ function renderCalendar(){
       html+='<div class="cal-cell '+(inMonth?"":"other")+' '+(k===todayK?"today":"")+'" data-date="'+k+'">';
       html+='<div class="cal-date"><span class="dnum">'+d.getDate()+'</span>'+(list.length?'<span class="chip" style="padding:1px 7px">'+list.length+'</span>':'')+'</div>';
       html+='<div class="cal-events">';
-      list.slice(0,3).forEach(e=>{html+='<div class="ev" data-show="'+e.showId+'" title="'+esc(e.title)+'"><span class="t">'+e.time+'</span>'+esc(e.title)+'</div>';});
+      list.slice(0,3).forEach(e=>{const s=getShow(e.showId);const followed=isFollowing(e.showId);html+='<div class="ev" data-show="'+e.showId+'" title="'+esc(e.title)+'">'+evCoverHtml(s,followed)+'<span class="ev-body"><span class="t">'+e.time+'</span>'+esc(e.title)+'</span></div>';});
       if(list.length>3)html+='<div class="ev more">+'+(list.length-3)+' 更多</div>';
       html+='</div></div>';
     });
@@ -707,7 +729,7 @@ function renderCalendar(){
     days.forEach(d=>{
       const k=dkey(d);const list=byDate[k]||[];
       html+='<div class="week-col '+(k===todayK?"today":"")+'"><div class="wd">'+WEEK_CN[d.getDay()]+'<b>'+d.getDate()+'</b></div>';
-      list.forEach(e=>{html+='<div class="ev" data-show="'+e.showId+'" title="'+esc(e.title)+'"><span class="t">'+e.time+'</span>'+esc(e.title)+' · '+esc(e.epLabel)+'</div>';});
+      list.forEach(e=>{const s=getShow(e.showId);const followed=isFollowing(e.showId);html+='<div class="ev" data-show="'+e.showId+'" title="'+esc(e.title)+'">'+evCoverHtml(s,followed)+'<span class="ev-body"><span class="t">'+e.time+'</span>'+esc(e.title)+' · '+esc(e.epLabel)+'</span></div>';});
       if(!list.length)html+='<div class="empty" style="padding:10px 4px">无更新</div>';
       html+='</div>';
     });
@@ -715,12 +737,47 @@ function renderCalendar(){
   }
   // 绑定事件
   $$("#calBody [data-show]").forEach(el=>el.addEventListener("click",()=>openShow(el.dataset.show)));
-  renderCountdown();renderToday();
+  $$("#calBody [data-follow]").forEach(el=>el.addEventListener("click",ev=>{ev.stopPropagation();toggleFollow(el.dataset.follow);}));
+  renderCountdown();renderToday();loadAnimeRec();
 }
 function coverHtml(s){
   const t=(s&&s.title)||"?";
   if(s&&s.poster)return '<div class="count-cover"><img src="'+s.poster+'" loading="lazy" onerror="this.style.display=\'none\'"></div>';
   return '<div class="count-cover" style="background:'+(s?s.color:gradientFor(t))+'">'+esc(t.slice(0,1))+'</div>';
+}
+// 日历事件小封面（右上角黄星=已收藏；点封面切换追剧，点文字看详情）
+function evCoverHtml(s,followed){
+  const t=(s&&s.title)||"?";
+  const inner=(s&&s.poster)?'<img src="'+s.poster+'" loading="lazy" onerror="this.style.display=\'none\'">':esc(t.slice(0,1));
+  return '<span class="ev-cover'+(followed?' followed':'')+'" data-follow="'+(s?s.id:'')+'" title="'+(followed?'点击移出追剧':'点击加入追剧')+'">'+inner+(followed?'<span class="ev-star">★</span>':'')+'</span>';
+}
+// 日历侧栏：大陆/日本动漫推荐封面墙
+async function loadAnimeRec(){
+  if(state.animeRecLoaded||state.animeRecLoading)return;
+  if(!state.settings.tmdbKey){renderAnimeRec();return;}
+  state.animeRecLoading=true;
+  try{
+    const res=await fetchRegionPage("anime",1,"all");
+    state.animeRec=(res&&res.list?res.list:[]).slice(0,12);
+    state.animeRecLoaded=true;
+  }catch(e){state.animeRec=[];}
+  state.animeRecLoading=false;
+  renderAnimeRec();
+}
+function renderAnimeRec(){
+  const box=$("#animeRecList");if(!box)return;
+  if(!state.animeRec.length){box.innerHTML='<div class="empty" style="grid-column:1/-1;padding:14px 4px">'+(state.settings.tmdbKey?'动漫加载中…':'在「设置」填入 TMDB Key 后显示动漫封面')+'</div>';return;}
+  box.innerHTML=state.animeRec.map(s=>{
+    const followed=isFollowing(s.id);
+    const inner=s.poster?'<img src="'+s.poster+'" loading="lazy" onerror="this.style.display=\'none\'">':'<div class="ph" style="background:'+(s.color||gradientFor(s.title))+'">'+esc((s.title||"?").slice(0,1))+'</div>';
+    return '<div class="anime-rec'+(followed?' followed':'')+'" data-rec="'+s.id+'" title="'+esc(s.title)+'">'+inner+'<span class="rec-star">★</span><span class="rec-name">'+esc(s.title)+'</span></div>';
+  }).join("");
+  $$("#animeRecList [data-rec]").forEach(el=>el.addEventListener("click",()=>toggleAnimeRec(el.dataset.rec)));
+}
+function toggleAnimeRec(id){
+  const s=state.animeRec.find(x=>x.id===id);
+  if(s&&!isFollowing(id)){state.tmdbCache[id]=s;save("zc_tmdb_cache",state.tmdbCache);}
+  toggleFollow(id);
 }
 function renderCountdown(){
   const list=Object.keys(state.following).map(getShow).filter(Boolean);
@@ -1064,7 +1121,7 @@ $("#loadPopularBtn").addEventListener("click",async e=>{
   finally{btn.disabled=false;btn.textContent=old;}
 });
 
-function renderAll(){renderCalendar();renderFollowing();renderDiscover();renderSettings();}
+function renderAll(){renderCalendar();renderFollowing();renderDiscover();renderSettings();renderAnimeRec();}
 
 /* ================= 初始化 ================= */
 renderAll();
