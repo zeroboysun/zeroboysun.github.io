@@ -578,7 +578,15 @@ async function syncTmdbFollowing(){
   let ok=0;
   await Promise.all(ids.map(async id=>{
     const f=state.following[id];
-    try{const d=await tmdbDetail(f.tmdbId||id.replace("tmdb-",""));state.tmdbCache[id]=d;ok++;}catch(e){/* 忽略单部失败 */}
+    try{
+      const d=await tmdbDetail(f.tmdbId||id.replace("tmdb-",""));
+      const old=state.tmdbCache[id]||{};
+      const merged=Object.assign({},old,d);
+      // 新详情缺少下一集排期时保留缓存旧排期，避免一次空响应清空日历事件
+      if(!d.nextAir&&old.nextAir)merged.nextAir=old.nextAir;
+      if(!d.nextEpLabel&&old.nextEpLabel)merged.nextEpLabel=old.nextEpLabel;
+      state.tmdbCache[id]=merged;ok++;
+    }catch(e){/* 忽略单部失败 */}
   }));
   save("zc_tmdb_cache",state.tmdbCache);
   if(ok)toast("已同步 "+ok+" 部 TMDB 剧集更新","ok");
@@ -1014,7 +1022,7 @@ function toggleFollow(id){
     if(found){save("zc_tmdb_cache",state.tmdbCache);}
     toast("已加入追剧","ok");
     if(id.startsWith("tmdb-")&&!(state.tmdbCache[id]&&state.tmdbCache[id].nextAir)){
-      tmdbDetail(id.replace("tmdb-","")).then(d=>{state.tmdbCache[id]=d;save("zc_tmdb_cache",state.tmdbCache);renderAll();}).catch(()=>{});
+      tmdbDetail(id.replace("tmdb-","")).then(d=>{const old=state.tmdbCache[id]||{};const merged=Object.assign({},old,d);if(!d.nextAir&&old.nextAir)merged.nextAir=old.nextAir;if(!d.nextEpLabel&&old.nextEpLabel)merged.nextEpLabel=old.nextEpLabel;state.tmdbCache[id]=merged;save("zc_tmdb_cache",state.tmdbCache);renderAll();}).catch(()=>{});
     }
   }
   renderAll();
