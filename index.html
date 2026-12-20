@@ -379,7 +379,7 @@ const state={
   cursor:new Date(),
   following:load("zc_following",{}),   // {id:{status,watched,addedAt,source}}
   tmdbCache:load("zc_tmdb_cache",{}),   // {id:show}
-  settings:load("zc_settings",{tmdbKey:"b8f01d513e6ec4aadd2b2f4b6e6a0fcb"}),
+  settings:load("zc_settings",{tmdbKey:""}),
   discoverQuery:"", discoverGenre:"", discoverSort:"rating",
   followQuery:"", followGenre:"", followStatus:"",
   discoverResults:null, discoverLoading:false
@@ -792,7 +792,7 @@ function renderSettings(){
   $("#tmdbKey").value=state.settings.tmdbKey||"";
   $("#statFollow").textContent=Object.keys(state.following).length+" 部";
   $("#statCache").textContent=Object.keys(state.tmdbCache).length+" 部";
-  $("#statSource").textContent=state.settings.tmdbKey?"TMDB 已配置":"内置示例";
+  $("#statSource").textContent=state.settings.tmdbKey?"TMDB 已配置":"未配置 · 示例数据";
   updateSrcBadge();
 }
 function updateSrcBadge(){
