@@ -715,14 +715,38 @@ function mikanToShow(it){
     firstAir:it.date||"", url:it.url||("https://mikanime.tv/Home/Bangumi/"+it.id), episodes:0
   };
 }
+// 蜜柑封面在部分网络（国内域名跳转/浏览器加速）下可能加载失败：先换备用域名重试，仍失败则显示首字占位
+function mikanCoverError(img,title){
+  try{
+    var u=img.getAttribute("src")||"";
+    if(!img.dataset.fb && u.indexOf("mikanime.tv")>=0){
+      img.dataset.fb="1";
+      img.src=u.replace("mikanime.tv","mikanani.me");
+      return;
+    }
+    img.style.display="none";
+    var p=img.parentNode;
+    if(p && !p.querySelector(".dp-ph")){
+      var s=document.createElement("span");
+      s.className="dp-ph";
+      s.textContent=String(title||"番").replace(/^[\s\[]+|[\s\]]+$/g,"").slice(0,1)||"番";
+      p.appendChild(s);
+    }
+  }catch(e){try{img.style.display="none";}catch(_){}}
+}
 function mikanDayCardHtml(it,dateKey){
   const id="mikan-"+it.id;
   const followed=isFollowing(id);
   const title=it.title||"未命名";
   const ds=String(dateKey||"").replace(/-/g,"/");
   const sub='<span class="dp-ep">蜜柑</span>'+esc(ds)+" 更新";
+  const cover=it.cover?String(it.cover).replace(/&/g,"&amp;"):"";
+  const errArg=JSON.stringify(title).replace(/&/g,"&amp;").replace(/"/g,"&quot;");
+  const poster=cover
+    ? '<img src="'+cover+'" loading="lazy" referrerpolicy="no-referrer" onerror="mikanCoverError(this,'+errArg+')">'
+    : '<span class="dp-ph">'+esc(title.slice(0,1))+'</span>';
   return '<div class="dp-card'+(followed?' followed':'')+'" data-show="'+id+'" title="'+esc(title)+'">'
-    +'<div class="dp-poster">'+(it.cover?'<img src="'+it.cover+'" loading="lazy" onerror="this.style.display=\'none\'">':'<span class="dp-ph">'+esc(title.slice(0,1))+'</span>')
+    +'<div class="dp-poster">'+poster
     +'<span class="dp-star" data-follow="'+id+'" title="'+(followed?'点击移出追剧':'点击加入追剧')+'">★</span></div>'
     +'<div class="dp-name">'+esc(title)+'</div>'
     +'<div class="dp-sub">'+sub+'</div></div>';
