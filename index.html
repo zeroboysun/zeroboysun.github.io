@@ -255,7 +255,7 @@ footer.foot a{color:var(--sub)}
       </div>
       <select class="select" id="followGenre">
         <option value="">全部地区</option>
-        <option>大陆剧</option><option>港台剧</option><option>欧美剧</option><option>日韩剧</option>
+        <option>大陆剧</option><option>港台剧</option><option>欧美剧</option><option>日韩剧</option><option>动漫</option>
       </select>
       <select class="select" id="followStatus">
         <option value="">全部状态</option>
@@ -279,6 +279,7 @@ footer.foot a{color:var(--sub)}
       <button class="region-tab" data-region="hk_tw" type="button">港台剧</button>
       <button class="region-tab" data-region="west" type="button">欧美剧</button>
       <button class="region-tab" data-region="jp_kr" type="button">日韩剧</button>
+      <button class="region-tab" data-region="anime" type="button">动漫</button>
     </div>
     <div class="toolbar">
       <div class="search-box">
@@ -479,6 +480,7 @@ async function tmdbSearch(q){
   return (j.results||[]).map(t=>({
     id:"tmdb-"+t.id, tmdbId:t.id, title:t.name||t.original_name, orig:t.original_name,
     genre:(t.genre_ids&&t.genre_ids.length)?genreFromIds(t.genre_ids):"剧集",
+    genreIds:t.genre_ids||[],
     region:regionFromCountries(t.origin_country),
     status:t.first_air_date?"连载中":"未开播", rating:t.vote_average?Math.round(t.vote_average*10)/10:0,
     network:"TMDB", color:gradientFor(t.name||""), poster:t.poster_path?("https://images.tmdb.org/t/p/w342"+t.poster_path):null,
@@ -494,6 +496,7 @@ async function tmdbDetail(tmdbId){
   return {
     id:"tmdb-"+t.id, tmdbId:t.id, title:t.name||t.original_name, orig:t.original_name,
     genre:(t.genres&&t.genres[0])?t.genres[0].name:"剧集",
+    genreIds:(t.genres||[]).map(g=>g.id),
     region:regionFromCountries(t.origin_country),
     status:t.status==="Ended"?"已完结":(t.status==="Returning Series"?"连载中":"未开播"),
     rating:t.vote_average?Math.round(t.vote_average*10)/10:0,
@@ -519,12 +522,13 @@ async function syncTmdbFollowing(){
   if(ok)toast("已同步 "+ok+" 部 TMDB 剧集更新","ok");
 }
 /* ================= 地区分类 ================= */
-const REGION_LABEL={all:"全部热门",mainland:"大陆剧",hk_tw:"港台剧",west:"欧美剧",jp_kr:"日韩剧"};
+const REGION_LABEL={all:"全部热门",mainland:"大陆剧",hk_tw:"港台剧",west:"欧美剧",jp_kr:"日韩剧",anime:"动漫"};
 const REGION_PARAMS={
   mainland:{path:"/discover/tv",params:{with_origin_country:"CN"}},
   hk_tw:{path:"/discover/tv",params:{with_origin_country:"TW|HK"}},
   west:{path:"/discover/tv",params:{with_origin_country:"US|GB|CA|AU"}},
-  jp_kr:{path:"/discover/tv",params:{with_origin_country:"JP|KR"}}
+  jp_kr:{path:"/discover/tv",params:{with_origin_country:"JP|KR"}},
+  anime:{path:"/discover/tv",params:{with_origin_country:"CN|JP",with_genres:"16"}}
 };
 function regionFromCountries(cs){
   const set=new Set(cs||[]);
@@ -549,7 +553,7 @@ async function fetchRegionPage(region,page){
   const label=REGION_LABEL[region]||"全部热门";
   const list=items.map(t=>({
     id:"tmdb-"+t.id, tmdbId:t.id, title:t.name||t.original_name, orig:t.original_name,
-    genre:genreFromIds(t.genre_ids||[]), region:region==="all"?regionFromCountries(t.origin_country):label, status:"连载中",
+    genre:genreFromIds(t.genre_ids||[]), genreIds:t.genre_ids||[], region:region==="all"?regionFromCountries(t.origin_country):label, status:"连载中",
     rating:t.vote_average?Math.round(t.vote_average*10)/10:0, network:"TMDB",
     color:gradientFor(t.name||""), poster:t.poster_path?("https://images.tmdb.org/t/p/w342"+t.poster_path):null,
     overview:t.overview||"暂无简介。", firstAir:t.first_air_date, source:"tmdb"
@@ -590,7 +594,7 @@ async function loadPopularShows(limit){
   const items=(j.results||[]).filter(t=>t.media_type==="tv"||t.first_air_date).slice(0,limit||8);
   const base=items.map(t=>({
     id:"tmdb-"+t.id, tmdbId:t.id, title:t.name||t.original_name, orig:t.original_name,
-    genre:genreFromIds(t.genre_ids||[]), region:regionFromCountries(t.origin_country), status:"连载中",
+    genre:genreFromIds(t.genre_ids||[]), genreIds:t.genre_ids||[], region:regionFromCountries(t.origin_country), status:"连载中",
     rating:t.vote_average?Math.round(t.vote_average*10)/10:0, network:"TMDB",
     color:gradientFor(t.name||""), poster:t.poster_path?("https://images.tmdb.org/t/p/w342"+t.poster_path):null,
     overview:t.overview||"暂无简介。", firstAir:t.first_air_date, source:"tmdb"
@@ -755,6 +759,12 @@ function renderFollowing(){
   if(state.followGenre){
     const g=state.followGenre;
     list=list.filter(s=>{
+      if(g==="动漫"){
+        const isAnime=(s.genreIds&&s.genreIds.includes(16))||s.region==="动漫"||(s.genre||"").includes("动画")||(s.genre||"").includes("动漫");
+        if(isAnime)return true; // TMDB动画类型16 / 动漫Tab分类 / 题材含动画
+        if(!s.region||s.region==="全部热门")return true; // 待分类旧缓存先保留，补全后自动精确
+        return false;
+      }
       if(!s.region||s.region==="全部热门")return true; // 待分类旧缓存先保留，补全后自动精确
       return s.region===g;
     });
