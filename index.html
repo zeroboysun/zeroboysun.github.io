@@ -733,17 +733,39 @@ function showCard(s){
         '<span class="mini-status '+sc+'" data-act="status" data-id="'+s.id+'">'+sl+'</span>'+
       '</div></div></div>';
 }
+const regionPending=new Set();
+const regionTried=new Set();
+async function ensureShowRegions(list){
+  const missing=list.filter(s=>s.source==="tmdb"&&!s.region&&!regionPending.has(s.id)&&!regionTried.has(s.id));
+  if(!missing.length)return;
+  missing.forEach(s=>{regionPending.add(s.id);regionTried.add(s.id);});
+  await Promise.allSettled(missing.map(async s=>{
+    try{
+      const d=await tmdbDetail(s.tmdbId||String(s.id).replace("tmdb-",""));
+      state.tmdbCache[s.id]=d;save("zc_tmdb_cache",state.tmdbCache);
+    }catch(e){/* 单部补全失败则本次会话不再重试，刷新页面后可再试 */}
+    finally{regionPending.delete(s.id);}
+  }));
+  if(state.view==="following")renderFollowing();
+}
 function renderFollowing(){
   const q=state.followQuery.trim().toLowerCase();
   let list=Object.keys(state.following).map(getShow).filter(Boolean);
   if(q)list=list.filter(s=>(s.title+s.orig+s.genre).toLowerCase().includes(q));
-  if(state.followGenre)list=list.filter(s=>(s.region||"")===state.followGenre);
+  if(state.followGenre){
+    const g=state.followGenre;
+    list=list.filter(s=>{
+      if(s.region)return s.region===g;
+      return true; // 旧缓存缺地区时先保留，避免漏剧；ensureShowRegions 补全后自动精确
+    });
+  }
   if(state.followStatus)list=list.filter(s=>(state.following[s.id].status||"watching")===state.followStatus);
   list.sort((a,b)=>{const na=nextAirOf(a),nb=nextAirOf(b);return (na?na.getTime():1e15)-(nb?nb.getTime():1e15);});
   const grid=$("#followGrid");
   if(!list.length){grid.innerHTML='<div class="empty" style="grid-column:1/-1">没有符合条件的剧集<br>去「发现」搜索并加入追剧吧</div>';return;}
   grid.innerHTML=list.map(showCard).join("");
   bindCardEvents(grid);
+  ensureShowRegions(list);
 }
 
 /* ================= 渲染：发现 ================= */
