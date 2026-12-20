@@ -489,7 +489,9 @@ const state={
   discoverResults:null, discoverLoading:false,
   discoverRegion:"all", discoverPage:0, discoverTotalPages:1, discoverHasMore:false,
   animeSub:"all",
-  animeRec:[], animeRecLoaded:false, animeRecLoading:false
+  animeRec:[], animeRecLoaded:false, animeRecLoading:false,
+  bgmCache:load("zc_bgm_cache",{}),
+  bgmCalendar:null, bgmLoaded:false, bgmLoading:false
 };
 // 首次使用：把示例剧默认加入追剧
 if(Object.keys(state.following).length===0){
@@ -500,6 +502,7 @@ function allShows(){
   const map={};
   DEMO.forEach(s=>map[s.id]=s);
   Object.values(state.tmdbCache).forEach(s=>map[s.id]=s);
+  Object.values(state.bgmCache||{}).forEach(s=>map[s.id]=s);
   return Object.values(map);
 }
 function getShow(id){return allShows().find(s=>s.id===id);}
@@ -546,6 +549,7 @@ function eventsInRange(start,end){
 }
 function nextAirOf(show){
   if(show.source==="tmdb"){return show.nextAir?new Date(show.nextAir):null;}
+  if(show.source==="bangumi"){return null;} // Bangumi 按星期放送，不估算具体时刻，避免错误倒计时
   const now=new Date();
   for(let i=0;i<14;i++){
     const d=addDays(now,i);
@@ -556,6 +560,60 @@ function nextAirOf(show){
     }
   }
   return null;
+}
+
+/* ================= Bangumi 动漫更新源 ================= */
+function bgmToShow(it){
+  return {
+    id:"bgm-"+it.id, bgmId:it.id, title:it.name_cn||it.name||"未命名", orig:it.name||"",
+    genre:"动画", genreIds:[16], region:"动漫", source:"bangumi", network:"Bangumi",
+    status:"连载中", rating:(it.rating&&it.rating.score)||0,
+    color:gradientFor(it.name_cn||it.name||"bgm"),
+    poster:(it.images&&it.images.large)?String(it.images.large).replace(/^http:\/\//,"https://"):null,
+    backdrop:null, overview:it.summary||"", firstAir:it.air_date||"",
+    airWeekday:it.air_weekday||null, url:it.url||("https://bgm.tv/subject/"+it.id), episodes:0
+  };
+}
+function bgmItemsForDate(date){
+  if(!state.bgmCalendar)return[];
+  const wd=date.getDay()===0?7:date.getDay(); // JS 周日=0 → Bangumi 周日=7
+  const grp=state.bgmCalendar.find(g=>g.weekday&&g.weekday.id===wd);
+  return grp&&Array.isArray(grp.items)?grp.items:[];
+}
+function bgmDayCardHtml(it,dateKey){
+  const id="bgm-"+it.id;
+  const followed=isFollowing(id);
+  const poster=(it.images&&it.images.large)?String(it.images.large).replace(/^http:\/\//,"https://"):null;
+  const title=it.name_cn||it.name||"未命名";
+  const ds=String(dateKey||"").replace(/-/g,"/");
+  const score=(it.rating&&it.rating.score)?(" · ★"+it.rating.score):"";
+  const sub='<span class="dp-ep">Bangumi</span>'+esc(ds)+" 更新"+score;
+  return '<div class="dp-card'+(followed?' followed':'')+'" data-show="'+id+'" title="'+esc(title)+'">'
+    +'<div class="dp-poster">'+(poster?'<img src="'+poster+'" loading="lazy" onerror="this.style.display=\'none\'">':'<span class="dp-ph">'+esc(title.slice(0,1))+'</span>')
+    +'<span class="dp-star" data-follow="'+id+'" title="'+(followed?'点击移出追剧':'点击加入追剧')+'">★</span></div>'
+    +'<div class="dp-name">'+esc(title)+'</div>'
+    +'<div class="dp-sub">'+sub+'</div></div>';
+}
+async function loadBgmCalendar(){
+  if(state.bgmLoading)return;
+  if(state.bgmLoaded)return;
+  if(!state.bgmCalendar){
+    const cached=load("zc_bgm_calendar",null);
+    if(cached&&Array.isArray(cached.data)&&cached.data.length){state.bgmCalendar=cached.data;state.bgmLoaded=true;renderCalendar();}
+  }
+  state.bgmLoading=true;
+  if(!state.bgmCalendar)renderCalendar(); // 先显示“加载中”
+  try{
+    const r=await fetch("https://api.bgm.tv/calendar",{headers:{"Accept":"application/json"}});
+    if(!r.ok)throw new Error("HTTP_"+r.status);
+    const data=await r.json();
+    if(Array.isArray(data)&&data.length){
+      state.bgmCalendar=data;state.bgmLoaded=true;
+      save("zc_bgm_calendar",{ts:Date.now(),data:data});
+      renderCalendar();
+    }
+  }catch(e){/* 失败时保留缓存或空态 */}
+  state.bgmLoading=false;
 }
 
 /* ================= TMDB 接口 ================= */
@@ -821,7 +879,7 @@ function renderCalendar(){
   body.innerHTML=html;
   $$("#calBody .wt-tab").forEach(tab=>tab.addEventListener("click",()=>selectDay(tab.dataset.date)));
   renderDayDetail();
-  renderCountdown();renderToday();loadAnimeRec();
+  renderCountdown();renderToday();loadAnimeRec();loadBgmCalendar();
 }
 // 选中某一天：切换顶部星期 Tab + 下方展示当天全部更新海报
 function selectDay(k){
@@ -840,14 +898,17 @@ function renderDayDetail(){
   const start=new Date(sel);start.setHours(0,0,0,0);
   const end=addDays(start,1);
   const evs=eventsInRange(start,end).filter(e=>e.date===k);
+  const bgmItems=bgmItemsForDate(sel);
+  const total=evs.length+bgmItems.length;
   const isToday=k===dkey(new Date());
   const wdName=WEEK_CN[sel.getDay()];
+  const countLabel=total?total+" 部":(state.bgmLoading?"加载中…":"暂无更新");
   let html='<div class="dp-head"><span class="dp-wd">'+wdName+(isToday?' · 今':'')+'</span>'
-    +'<span class="dp-count">'+(evs.length?evs.length+" 部":"暂无更新")+'</span></div>';
-  if(!evs.length){
-    html+='<div class="dp-empty">这一天没有更新安排<br>点上方其他星期看看～</div>';
+    +'<span class="dp-count">'+countLabel+'</span></div>';
+  if(!total){
+    html+='<div class="dp-empty">'+(state.bgmLoading&&!state.bgmCalendar?'动漫更新加载中…':'这一天没有更新安排<br>点上方其他星期看看～')+'</div>';
   }else{
-    html+='<div class="dp-grid">'+evs.map(dayCardHtml).join("")+'</div>';
+    html+='<div class="dp-grid">'+evs.map(dayCardHtml).join("")+bgmItems.map(it=>bgmDayCardHtml(it,k)).join("")+'</div>';
   }
   box.innerHTML=html;
   $$("#dayDetail [data-show]").forEach(el=>el.addEventListener("click",()=>openShow(el.dataset.show)));
@@ -1062,11 +1123,18 @@ function toggleFollow(id){
     delete state.following[id];save("zc_following",state.following);
     toast("已移出追剧");
   }else{
-    state.following[id]={status:"watching",watched:0,addedAt:Date.now(),source:id.startsWith("tmdb-")?"tmdb":"demo"};
-    const found=(state.discoverResults||[]).find(s=>s.id===id);
-    if(found){mergeTmdbCache(id,found);}
+    const src=id.startsWith("bgm-")?"bangumi":(id.startsWith("tmdb-")?"tmdb":"demo");
+    state.following[id]={status:"watching",watched:0,addedAt:Date.now(),source:src};
+    let found=(state.discoverResults||[]).find(s=>s.id===id);
+    if(!found&&id.startsWith("bgm-")){
+      const bid=Number(id.replace("bgm-",""));
+      (state.bgmCalendar||[]).forEach(g=>(g.items||[]).forEach(it=>{if(it.id===bid)found=bgmToShow(it);}));
+    }
+    if(found){
+      if(id.startsWith("bgm-")){state.bgmCache[id]=found;save("zc_bgm_cache",state.bgmCache);}
+      else{mergeTmdbCache(id,found);save("zc_tmdb_cache",state.tmdbCache);}
+    }
     save("zc_following",state.following);
-    if(found){save("zc_tmdb_cache",state.tmdbCache);}
     toast("已加入追剧","ok");
     if(id.startsWith("tmdb-")&&!(state.tmdbCache[id]&&state.tmdbCache[id].nextAir)){
       tmdbDetail(id.replace("tmdb-","")).then(d=>{mergeTmdbCache(id,d);save("zc_tmdb_cache",state.tmdbCache);renderAll();}).catch(()=>{});
@@ -1077,6 +1145,12 @@ function toggleFollow(id){
 
 /* ================= 详情弹窗 ================= */
 function openShow(id){
+  if(id.startsWith("bgm-")){
+    const b=getShow(id);let url=b&&b.url;
+    if(!url){const bid=Number(id.replace("bgm-",""));(state.bgmCalendar||[]).forEach(g=>(g.items||[]).forEach(it=>{if(it.id===bid)url=it.url;}));}
+    if(url){window.open(url,"_blank","noopener");}
+    return;
+  }
   const s=getShow(id);if(!s){toast("剧集数据不存在");return;}
   const f=state.following[id]||{};
   const next=nextAirOf(s);
