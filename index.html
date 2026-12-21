@@ -194,6 +194,9 @@ header.top{position:sticky;top:0;z-index:50;background:rgba(13,16,23,.86);backdr
 .vip-modal-meta{margin-bottom:14px}
 .vip-modal-note{display:block;font-size:13px;line-height:1.65;color:var(--sub);background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
 .vip-modal-source{margin-top:14px;font-size:12px;color:var(--mut)}
+.vip-follow-block{margin-top:14px}
+.vip-follow-block .progress-big{margin-top:0}
+.vip-follow-block .modal-actions{margin-top:12px}
 .vip-modal-eps{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
 .vip-ep-chip{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;color:var(--txt);background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:999px;padding:6px 12px;white-space:nowrap}
 .vip-ep-chip b{color:var(--pri);font-size:13.5px}
@@ -591,7 +594,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261221-v16";
+const APP_VERSION="20261221-v17";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -649,6 +652,7 @@ const state={
   bgmCalendar:null, bgmLoaded:false, bgmLoading:false,
   mikanFeed:[], mikanCache:load("zc_mikan_cache",{}), mikanLoaded:false, mikanLoading:false, mikanFailAt:0,
   vipSchedule:load("zc_vip_schedule",[]),  // 用户手动添加的国漫会员排期 [{id,title,platform,tier,weekday,time,note}]
+  vipProgress:load("zc_vip_progress",{}),  // 会员卡追剧进度 {[vipCardKey]:{watched,status,total,title,platform,cover,addedAt,updatedAt}}
   tvAutoCache:load("zc_tv_auto_cache_v6",{fetchedAt:0,items:[]}), // 大陆/韩/美电视剧自动更新源 {fetchedAt,items:[{id,tvRegion,airDate,epLabel,kind,...}]}
   tvLoading:false, tvFailAt:0,
   animeScrape:load("zc_anime_scrape",{}), // 动漫 TMDB 刮削缓存 {bgm-xx/mikan-xx/vip-xx:{tmdbId,imdbId,poster,overview,rating,ts,miss}}
@@ -1053,6 +1057,56 @@ function vipBgmIdFromCover(cover){
   return m?m[1]:"";
 }
 // 会员提前看卡片：站内弹窗展示简介（不跳转腾讯/优酷/爱奇艺/B站）
+// 会员卡追剧进度（独立于普通剧集 following，按 vipCardKey 持久化到 zc_vip_progress）
+function getVipProg(it){
+  const k=vipCardKey(it);
+  return (state.vipProgress&&state.vipProgress[k])?state.vipProgress[k]:null;
+}
+function saveVipProg(it,patch){
+  if(!state.vipProgress)state.vipProgress={};
+  const k=vipCardKey(it);
+  const old=state.vipProgress[k]||{};
+  const next=Object.assign({watched:0,status:"watching",total:Number(it.totalEp)||0,title:it.title,platform:it.platform,cover:it.cover||"",addedAt:Date.now()},old,patch,{updatedAt:Date.now()});
+  state.vipProgress[k]=next;
+  save("zc_vip_progress",state.vipProgress);
+  return next;
+}
+function vipProgTotal(it,prog){return Number((prog&&prog.total)||it.totalEp||0);}
+function vipFollowBlockHtml(it){
+  const prog=getVipProg(it);
+  const followed=!!prog;
+  const total=vipProgTotal(it,prog);
+  const watched=prog?Number(prog.watched||0):0;
+  const status=prog?(prog.status||"watching"):"watching";
+  const statusOpts=[["watching","在追"],["done","已看完"],["plan","想看"]].map(function(o){return '<option value="'+o[0]+'" '+(status===o[0]?"selected":"")+'>'+o[1]+'</option>';}).join("");
+  const stepper='<div class="progress-big">'
+    +'<button class="pbtn" id="vipPMinus" title="减少一集">−</button>'
+    +'<span class="pv">已看<input class="watched-input" id="vipPWatched" type="number" inputmode="numeric" min="0"'+(total?' max="'+total+'"':'')+' value="'+watched+'" aria-label="已看集数">'+(total?'<span class="pv-total">/ '+total+' 集</span>':'<span class="pv-total">集</span>')+'</span>'
+    +'<button class="pbtn" id="vipPPlus" title="看完一集">＋</button>'
+    +'<select class="select" id="vipPStatus" style="margin-left:auto">'+statusOpts+'</select></div>';
+  const actions='<div class="modal-actions">'
+    +(followed?'<button class="btn" id="vipPUnfollow">移出追剧</button>':'<button class="btn primary" id="vipPFollow">＋ 加入追剧</button>')
+    +(it.tmdbId?'<a class="btn" href="https://www.themoviedb.org/tv/'+encodeURIComponent(it.tmdbId)+'" target="_blank" rel="noopener">在 TMDB 查看 ↗</a>':'')
+    +'</div>';
+  return '<div class="vip-follow-block" id="vipFollowBlock">'+stepper+actions+'</div>';
+}
+function bindVipFollow(it){
+  const total=vipProgTotal(it,getVipProg(it));
+  const clamp=function(n){n=parseInt(String(n==null?"":n).trim(),10);if(isNaN(n)||n<0)n=0;return total?Math.min(total,n):n;};
+  const ensure=function(){let p=getVipProg(it);if(!p){p=saveVipProg(it,{watched:0,status:"watching"});}return p;};
+  const rerender=function(){openVipModal(it);};
+  const plus=$("#vipPPlus"),minus=$("#vipPMinus"),wIn=$("#vipPWatched"),st=$("#vipPStatus"),unf=$("#vipPUnfollow"),fol=$("#vipPFollow");
+  if(plus)plus.onclick=function(){const p=ensure();p.watched=clamp((p.watched||0)+1);if(p.watched>0&&p.status==="plan")p.status="watching";if(total&&p.watched>=total)p.status="done";saveVipProg(it,{watched:p.watched,status:p.status});toast("已看 "+p.watched+" 集","ok");rerender();};
+  if(minus)minus.onclick=function(){const p=ensure();p.watched=clamp((p.watched||0)-1);saveVipProg(it,{watched:p.watched});toast("已看 "+p.watched+" 集","ok");rerender();};
+  if(wIn){
+    const commit=function(){const p=ensure();const n=clamp(wIn.value);p.watched=n;if(n>0&&p.status==="plan")p.status="watching";if(total&&n>=total)p.status="done";saveVipProg(it,{watched:n,status:p.status});toast("已看 "+n+" 集","ok");rerender();};
+    wIn.addEventListener("change",commit);
+    wIn.addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();wIn.blur();}});
+  }
+  if(st)st.onchange=function(){const p=ensure();saveVipProg(it,{status:st.value});toast("状态："+({watching:"在追",done:"已看完",plan:"想看"})[st.value]);rerender();};
+  if(fol)fol.onclick=function(){saveVipProg(it,{watched:0,status:"watching"});toast("已加入追剧","ok");rerender();};
+  if(unf)unf.onclick=function(){const k=vipCardKey(it);if(state.vipProgress){delete state.vipProgress[k];save("zc_vip_progress",state.vipProgress);}toast("已移出追剧");rerender();};
+}
 function openVipModal(it){
   if(!it)return;
   const p=VIP_PLATFORMS[it.platform]||VIP_PLATFORMS.tencent;
@@ -1076,11 +1130,13 @@ function openVipModal(it){
       (epHtml?'<div class="vip-modal-eps" id="vipEpProgress">'+epHtml+'</div>':"")+
       '<p class="overview" id="vipOverview">'+(it.overview?esc(it.overview):'<span style="color:var(--mut)">简介加载中…</span>')+'</p>'+
       (it.source?'<div class="vip-modal-source">信息来源：'+esc(it.source)+'</div>':"")+
+      vipFollowBlockHtml(it)+
     '</div>';
   $("#modalMask").classList.add("show");
   $("#modalClose").onclick=closeModal;
   loadVipSummary(it,$("#vipOverview"));
   refreshVipEpisodes(it,$("#vipEpProgress"));
+  bindVipFollow(it);
   if(!cover){
     resolveVipCover(it.title).then(u=>{
       if(u&&$("#modalMask").classList.contains("show")){
