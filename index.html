@@ -594,7 +594,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261222-v19";
+const APP_VERSION="20261222-v20";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -2200,7 +2200,13 @@ function openShow(id){
   if(id.startsWith("mikan-")){openAnimeModal(id);return;}
   if(id.startsWith("bgm-")){openAnimeModal(id);return;}
   if(id.startsWith("tmdb-")&&!validTmdbId(id.slice(5))){toast("该条目数据异常，已忽略");return;}
-  const s=getShow(id);if(!s){toast("剧集数据不存在");return;}
+  let s=getShow(id);
+  if(!s){
+    // 兜底：直接从真人剧自动源缓存查找（旧状态/缓存未合并时也能打开详情）
+    const tvItems=(state.tvAutoCache&&Array.isArray(state.tvAutoCache.items))?state.tvAutoCache.items:[];
+    s=tvItems.find(it=>it.id===id)||null;
+  }
+  if(!s){toast("剧集数据不存在");return;}
   const f=state.following[id]||{};
   const next=nextAirOf(s);
   const followed=isFollowing(id);
@@ -2282,6 +2288,12 @@ function openAnimeModal(id){
   const scrapedOverview=(sc&&sc.overview)?sc.overview:"";
   const bgmOverview=(s.overview&&!/前往蜜柑查看详情/.test(s.overview))?s.overview:"";
   const realOverview=scrapedOverview||bgmOverview;
+  // 追剧进度（与普通剧集弹窗一致：已看步进 + 状态下拉）
+  const af=state.following[id]||{};
+  const aTotal=s.episodes||0;
+  const aWatched=af.watched||0;
+  const aStatusOpts=[["watching","在追"],["done","已看完"],["plan","想看"]].map(function(o){return '<option value="'+o[0]+'" '+(af.status===o[0]?"selected":"")+'>'+o[1]+'</option>';}).join("");
+  const progHtml=followed?('<div class="progress-big"><button class="pbtn" id="mMinus" title="减少一集">−</button><span class="pv">已看<input class="watched-input" id="mWatched" type="number" inputmode="numeric" min="0"'+(aTotal?' max="'+aTotal+'"':'')+' value="'+aWatched+'" aria-label="已看集数">'+(aTotal?'<span class="pv-total">/ '+aTotal+' 集</span>':'<span class="pv-total">集</span>')+'</span><button class="pbtn" id="mPlus" title="看完一集">＋</button><select class="select" id="mStatus" style="margin-left:auto">'+aStatusOpts+'</select></div>'):"";
   $("#modalBox").innerHTML=
     '<div class="modal-hero">'+heroPh+
       (poster?'<img src="'+esc(poster)+'" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(2px) brightness(.55)" onerror="this.style.display=\'none\'">':"")+
@@ -2289,6 +2301,7 @@ function openAnimeModal(id){
       '<div class="hero-info"><h3>'+esc(s.title)+'</h3><div class="meta">'+metaChips+'</div></div></div>'+
     '<div class="modal-body">'+
       '<p class="overview" id="animeOverview">'+(realOverview?esc(realOverview):'<span style="color:var(--mut)">简介加载中…</span>')+'</p>'+
+      progHtml+
       '<div class="modal-actions">'+
         (followed?'<button class="btn" id="mUnfollow">移出追剧</button>':'<button class="btn primary" id="mFollow">＋ 加入追剧</button>')+
         (sc&&sc.imdbId?'<a class="btn" href="https://www.imdb.com/title/'+encodeURIComponent(sc.imdbId)+'/" target="_blank" rel="noopener">IMDb 查看 ↗</a>':"")+
@@ -2297,8 +2310,18 @@ function openAnimeModal(id){
   $("#modalMask").classList.add("show");
   $("#modalClose").onclick=closeModal;
   const refresh=()=>openAnimeModal(id);
-  if(followed){$("#mUnfollow").onclick=()=>{toggleFollow(id);closeModal();};}
-  else{$("#mFollow").onclick=()=>{toggleFollow(id);refresh();};}
+  if(followed){
+    $("#mUnfollow").onclick=()=>{toggleFollow(id);closeModal();};
+    $("#mPlus").onclick=()=>{changeProgress(id,1);openAnimeModal(id);};
+    $("#mMinus").onclick=()=>{changeProgress(id,-1);openAnimeModal(id);};
+    const aWIn=$("#mWatched");
+    if(aWIn){
+      aWIn.addEventListener("change",()=>{setWatched(id,aWIn.value);openAnimeModal(id);});
+      aWIn.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();aWIn.blur();}});
+    }
+    const aSt=$("#mStatus");
+    if(aSt)aSt.onchange=e=>{state.following[id].status=e.target.value;save("zc_following",state.following);renderAll();toast("状态已更新");};
+  }else{$("#mFollow").onclick=()=>{toggleFollow(id);refresh();};}
   // 简介缺失时按需异步补全（不跳转页面）
   const ov=$("#animeOverview");
   if(!realOverview){
