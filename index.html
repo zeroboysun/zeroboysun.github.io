@@ -594,7 +594,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261222-v20";
+const APP_VERSION="20261222-v21";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -1869,19 +1869,45 @@ function selectDay(k){
     if(dd)requestAnimationFrame(()=>dd.scrollIntoView({behavior:"smooth",block:"start"}));
   }
 }
+// 日历卡片屏蔽：内置默认名单（线上所有设备立即生效）+ 本机 zc_calendar_hidden 扩展（标题或 {id,title}）
+const CALENDAR_HIDDEN_BUILTIN=["vikings versus cannibals"];
+let _calendarHiddenCache=null;
+function normHiddenTitle(t){return String(t==null?"":t).toLowerCase().replace(/[\s\u3000:：·•\-_–—,.,!?！？'""\"'()（）\[\]【】/\\|]+/g,"");}
+function getCalendarHiddenExtra(){
+  if(_calendarHiddenCache)return _calendarHiddenCache;
+  try{const a=JSON.parse(localStorage.getItem("zc_calendar_hidden")||"[]");_calendarHiddenCache=Array.isArray(a)?a:[];}catch(e){_calendarHiddenCache=[];}
+  return _calendarHiddenCache;
+}
+function isCalendarHidden(it){
+  if(!it)return false;
+  const nt=normHiddenTitle(it.title);
+  if(nt){
+    if(CALENDAR_HIDDEN_BUILTIN.some(k=>normHiddenTitle(k)===nt))return true;
+    const extra=getCalendarHiddenExtra();
+    for(const h of extra){
+      if(h==null)continue;
+      if(typeof h==="string"){if(normHiddenTitle(h)===nt)return true;}
+      else{
+        if(h.title&&normHiddenTitle(h.title)===nt)return true;
+        if(h.id&&h.id===it.id)return true;
+      }
+    }
+  }
+  return false;
+}
 function renderDayDetail(){
   const box=$("#dayDetail");if(!box)return;
   const sel=state.selectedDate||new Date();
   const k=dkey(sel);
   const start=new Date(sel);start.setHours(0,0,0,0);
   const end=addDays(start,1);
-  const evs=eventsInRange(start,end).filter(e=>e.date===k);
+  const evs=eventsInRange(start,end).filter(e=>e.date===k).filter(e=>!isCalendarHidden({id:e.showId,title:e.title}));
   const evShowIds=new Set(evs.map(e=>e.showId));
-  const bgmItems=bgmItemsForDate(sel);
-  const mikanItems=mikanItemsForDate(sel);
-  const vipItems=vipItemsForDate(sel);
+  const bgmItems=bgmItemsForDate(sel).filter(it=>!isCalendarHidden(it));
+  const mikanItems=mikanItemsForDate(sel).filter(it=>!isCalendarHidden(it));
+  const vipItems=vipItemsForDate(sel).filter(it=>!isCalendarHidden(it));
   // 电视剧自动源：开关开启时显示；已在“我的追剧”事件里的同剧不重复展示
-  const tvItems=tvAutoEnabled()?tvItemsForDate(k).filter(it=>!evShowIds.has(it.id)):[];
+  const tvItems=tvAutoEnabled()?tvItemsForDate(k).filter(it=>!evShowIds.has(it.id)&&!isCalendarHidden(it)):[];
   const total=evs.length+bgmItems.length+mikanItems.length+vipItems.length+tvItems.length;
   const isToday=k===dkey(new Date());
   const wdName=WEEK_CN[sel.getDay()];
@@ -1896,7 +1922,7 @@ function renderDayDetail(){
   }
   // 本周真人剧聚合：本周一~周日的大陆/韩/美剧（去掉当天主网格已展示的），另加在播热播兜底
   if(tvAutoEnabled()){
-    const tvWeek=tvWeekItems(sel,new Set(tvItems.map(it=>it.id)));
+    const tvWeek=tvWeekItems(sel,new Set(tvItems.map(it=>it.id))).filter(it=>!isCalendarHidden(it));
     if(tvWeek.length){
       html+='<div class="tv-week-block"><div class="tv-week-head"><span class="tw-title">本周真人剧更新</span>'
         +'<span class="tw-count">'+tvWeek.length+' 部 · 大陆 / 韩 / 美</span>'
