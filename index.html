@@ -1363,7 +1363,9 @@ function hydrateMissingCovers(box){
     if(!/^(bgm|mikan)-/.test(key))return;
     const poster=card.querySelector(".dp-poster");
     if(!poster||poster.querySelector("img"))return;
-    if(getAnimeScrape(key))return; // 已有成功/未匹配缓存，渲染层已处理
+    const cached=getAnimeScrape(key);
+    if(cached&&cached.poster)return; // 已有成功封面缓存，渲染层已出图
+    // miss 缓存（旧版仅搜 TV 造成）放行，由 v18 的 movie 回退重试；_autoCoverBusy 防本次会话重复
     if(_autoCoverBusy.has(key))return;
     const nameEl=card.querySelector(".dp-name");
     const title=(nameEl&&nameEl.textContent||"").trim();
