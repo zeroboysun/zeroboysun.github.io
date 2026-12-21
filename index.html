@@ -594,7 +594,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261222-v22";
+const APP_VERSION="20261222-v23";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -1083,11 +1083,12 @@ function vipFollowBlockHtml(it){
   const watched=prog?Number(prog.watched||0):0;
   const status=prog?(prog.status||"watching"):"watching";
   const statusOpts=[["watching","在追"],["done","已看完"],["plan","想看"]].map(function(o){return '<option value="'+o[0]+'" '+(status===o[0]?"selected":"")+'>'+o[1]+'</option>';}).join("");
-  const stepper='<div class="progress-big">'
+  // 未加入追剧时不显示已看步进器/状态下拉，只保留“加入追剧”按钮；加入后才出现进度控件
+  const stepper=followed?('<div class="progress-big">'
     +'<button class="pbtn" id="vipPMinus" title="减少一集">−</button>'
     +'<span class="pv">已看<input class="watched-input" id="vipPWatched" type="number" inputmode="numeric" min="0"'+(total?' max="'+total+'"':'')+' value="'+watched+'" aria-label="已看集数">'+(total?'<span class="pv-total">/ '+total+' 集</span>':'<span class="pv-total">集</span>')+'</span>'
     +'<button class="pbtn" id="vipPPlus" title="看完一集">＋</button>'
-    +'<select class="select" id="vipPStatus" style="margin-left:auto">'+statusOpts+'</select></div>';
+    +'<select class="select" id="vipPStatus" style="margin-left:auto">'+statusOpts+'</select></div>'):'';
   const actions='<div class="modal-actions">'
     +(followed?'<button class="btn" id="vipPUnfollow">移出追剧</button>':'<button class="btn primary" id="vipPFollow">＋ 加入追剧</button>')
     +(it.tmdbId?'<a class="btn" href="https://www.themoviedb.org/tv/'+encodeURIComponent(it.tmdbId)+'" target="_blank" rel="noopener">在 TMDB 查看 ↗</a>':'')
