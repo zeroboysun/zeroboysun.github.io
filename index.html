@@ -594,7 +594,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261222-v27";
+const APP_VERSION="20261222-v28";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -2215,25 +2215,28 @@ function bindCardEvents(root){
     inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();inp.blur();}});
   });
 }
+// 有效总集数：追剧进度里手动/自动写入的 f.total 优先，其次剧集源 s.episodes（动漫 bgm/mikan 源通常为 0）
+function effectiveFollowTotal(f,s){
+  return Number(f&&f.total)||(s&&Number(s.episodes))||0;
+}
 function changeProgress(id,delta){
   const f=state.following[id];if(!f)return;
-  const s=getShow(id);const total=s&&s.episodes?s.episodes:9999;
-  f.watched=Math.max(0,Math.min(total,(f.watched||0)+delta));
+  const s=getShow(id);const cap=effectiveFollowTotal(f,s);const max=cap||9999;
+  f.watched=Math.max(0,Math.min(max,(f.watched||0)+delta));
   if(f.watched>0&&f.status==="plan")f.status="watching";
-  if(s&&s.episodes&&f.watched>=s.episodes)f.status="done";
+  if(cap&&f.watched>=cap)f.status="done";
   save("zc_following",state.following);renderFollowing();renderCountdown();
   toast("已看 "+f.watched+" 集","ok");
 }
 function setWatched(id,raw){
   const f=state.following[id];if(!f)return;
-  const s=getShow(id);const total=s&&s.episodes?s.episodes:0;
-  const cap=total||9999;
+  const s=getShow(id);const cap=effectiveFollowTotal(f,s);const max=cap||9999;
   let n=parseInt(String(raw==null?"":raw).trim(),10);
   if(isNaN(n)||n<0)n=0;
-  n=Math.min(cap,n);
+  n=Math.min(max,n);
   f.watched=n;
   if(f.watched>0&&f.status==="plan")f.status="watching";
-  if(s&&s.episodes&&f.watched>=s.episodes)f.status="done";
+  if(cap&&f.watched>=cap)f.status="done";
   save("zc_following",state.following);renderFollowing();renderCountdown();
   toast("已看 "+f.watched+" 集","ok");
 }
@@ -2384,7 +2387,8 @@ function openAnimeModal(id){
     +'<input id="aTotalInput" type="number" min="0" inputmode="numeric" value="'+(aTotal||"")+'" placeholder="未知/连载中可留空" style="width:130px;height:34px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--txt);font-size:14px">'
     +'<span>集</span>'
     +'<button class="btn" id="aTotalSave" style="padding:6px 14px;font-size:13px">保存</button>'
-    +'<span style="color:var(--mut)">填好后进度上限与“看完自动完成”生效；连载中可后补</span></div>'):"";
+    +'<button class="btn" id="aTotalImdb" title="按刮削得到的 IMDb 编号，经 TMDB 匹配该剧总集数" style="padding:6px 14px;font-size:13px">IMDb 匹配</button>'
+    +'<span style="color:var(--mut)">填好后进度上限与“看完自动完成”生效；也可点 IMDb 匹配自动获取，连载中可后补</span></div>'):"";
   $("#modalBox").innerHTML=
     '<div class="modal-hero">'+heroPh+
       (poster?'<img src="'+esc(poster)+'" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(2px) brightness(.55)" onerror="this.style.display=\'none\'">':"")+
@@ -2427,6 +2431,14 @@ function openAnimeModal(id){
       aTotalSave.onclick=saveTotal;
       aTotalIn.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();saveTotal();}});
     }
+    const aTotalImdb=$("#aTotalImdb");
+    if(aTotalImdb)aTotalImdb.onclick=async()=>{
+      const oldTxt=aTotalImdb.textContent;
+      aTotalImdb.disabled=true;aTotalImdb.textContent="匹配中…";
+      const eps=await fetchAnimeEpsByImdb(id,{manual:true,force:true});
+      aTotalImdb.disabled=false;aTotalImdb.textContent=oldTxt;
+      if(eps>0){toast("IMDb/TMDB 匹配到 "+eps+" 集","ok");openAnimeModal(id);}
+    };
   }else{$("#mFollow").onclick=()=>{toggleFollow(id);refresh();};}
   // 简介缺失时按需异步补全（不跳转页面）
   const ov=$("#animeOverview");
@@ -2434,8 +2446,11 @@ function openAnimeModal(id){
     if(isBgm)fetchBgmSummary(rawId,ov,id);
     else fetchMikanSummary(rawId,ov,id);
   }
-  // 已加入追剧且尚无总集数时，Bangumi 自动拉取话数回填（蜜柑无稳定集数接口，靠手动设置）
-  if(followed&&isBgm&&!aTotal){fetchBgmEps(rawId,id);}
+  // 已加入追剧且尚无总集数时自动补全：Bangumi 直连优先；若已刮削到 IMDb/TMDB 编号则并发走 IMDb 匹配（先到先得，不覆盖手动值）
+  if(followed&&!aTotal){
+    if(isBgm)fetchBgmEps(rawId,id);
+    if(sc&&(sc.imdbId||sc.tmdbId))fetchAnimeEpsByImdb(id);
+  }
 }
 // Bangumi 详情接口补简介（浏览器侧直连 api.bgm.tv）
 async function fetchBgmSummary(bid,ovEl,modalId){
@@ -2471,6 +2486,49 @@ async function fetchBgmEps(bid,modalId){
       }
     }
   }catch(e){}
+}
+// 动漫弹窗按 IMDb 编号匹配总集数：浏览器无法直连 imdb.com（无 CORS），
+// 刮削时已通过 TMDB external_ids 取得 imdb_id；这里用 imdb_id 经 TMDB find 反查，或直接用 tmdbId 查 /tv/{id} 的 number_of_episodes。
+// 结果缓存到 animeScrape.episodes；仅在用户未手动设置 f.total 时回填，不覆盖已有值。
+async function fetchAnimeEpsByImdb(modalId,opts){
+  opts=opts||{};
+  const manual=!!opts.manual;
+  const key=(state.settings&&state.settings.tmdbKey)||"";
+  if(!key){if(manual)toast("请先在「设置」页填写 TMDB Key","err");return 0;}
+  const sc=getAnimeScrape(modalId);
+  if(!sc){if(manual)toast("请先点「刮削动漫」匹配封面与 IMDb 编号","err");return 0;}
+  if(sc.mediaType==="movie"){if(manual)toast("该条目为电影，无剧集总集数","err");return 0;}
+  // 刮削缓存中已有集数：直接复用，不再请求
+  if(!opts.force&&Number(sc.episodes)>0){
+    const f0=state.following[modalId];
+    if(f0&&!f0.total){f0.total=Number(sc.episodes);f0.totalSource="tmdb-imdb";save("zc_following",state.following);}
+    return Number(sc.episodes);
+  }
+  let tvId=sc.tmdbId||0;
+  try{
+    if(!tvId&&sc.imdbId){
+      const fr=await fetch(tmdbUrl("/find/"+encodeURIComponent(sc.imdbId),{external_source:"imdb_id"}),{headers:{"Accept":"application/json"}});
+      if(fr.ok){const fj=await fr.json();const tv=(fj.tv_results||[])[0];if(tv)tvId=tv.id;}
+    }
+    if(!tvId){if(manual)toast("未按 IMDb 编号找到对应剧集，可手动输入总集数","err");return 0;}
+    const r=await fetch(tmdbUrl("/tv/"+encodeURIComponent(tvId),{}),{headers:{"Accept":"application/json"}});
+    if(!r.ok){if(manual)toast("IMDb/TMDB 匹配失败（HTTP "+r.status+"），可手动输入","err");return 0;}
+    const d=await r.json();
+    const eps=Number(d.number_of_episodes)||0;
+    if(eps>0){
+      sc.episodes=eps;sc.episodesTs=Date.now();save("zc_anime_scrape",state.animeScrape);
+      const f=state.following[modalId];
+      if(f&&!f.total){
+        f.total=eps;f.totalSource="tmdb-imdb";
+        if((f.watched||0)>=eps)f.status="done";
+        save("zc_following",state.following);
+        if(_openModalId===modalId&&$("#modalMask").classList.contains("show"))openAnimeModal(modalId);
+      }
+      return eps;
+    }
+    if(manual)toast("该条目在 TMDB 暂无总集数，可手动输入","err");
+    return 0;
+  }catch(e){if(manual)toast("IMDb/TMDB 匹配失败，可手动输入","err");return 0;}
 }
 // 蜜柑详情页经代理抓取简介（自定义代理优先，公共代理兜底）
 async function fetchMikanSummary(mid,ovEl,modalId){
