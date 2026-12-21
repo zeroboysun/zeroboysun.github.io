@@ -594,7 +594,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261222-v23";
+const APP_VERSION="20261222-v25";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -1879,10 +1879,24 @@ function getCalendarHiddenExtra(){
   try{const a=JSON.parse(localStorage.getItem("zc_calendar_hidden")||"[]");_calendarHiddenCache=Array.isArray(a)?a:[];}catch(e){_calendarHiddenCache=[];}
   return _calendarHiddenCache;
 }
+// 日历卡片实际显示名（与各源 *DayCardHtml 渲染口径一致）：Bangumi 优先 name_cn，其余用 title
+function calendarDisplayTitle(it){
+  if(!it)return "";
+  if(it.name_cn)return it.name_cn;
+  return it.title||it.name||it.orig||"";
+}
+// 是否“带中文”：只要标题含任意 CJK 汉字（中文/繁体/日文汉字）即视为带中文并保留；
+// 仅完全不含汉字的纯英文/纯假名/纯韩文/数字符号才判定为非中文（兼容“中文 + 英文/数字/符号”混合标题）
+function titleLooksChinese(t){
+  return /[\u4e00-\u9fff\u3400-\u4dbf]/.test(String(t==null?"":t));
+}
 function isCalendarHidden(it){
   if(!it)return false;
+  // 通用规则：标题不含任何汉字（纯英文/假名/韩文等）才屏蔽；只要带中文/汉字一律保留（仅作用于日历页，不影响发现/我的追剧）
+  const dispTitle=calendarDisplayTitle(it);
+  if(dispTitle&&!titleLooksChinese(dispTitle))return true;
   // 各源标题字段不一：通用 title，Bangumi 用 name_cn/name，蜜柑/事件用 title/orig
-  const rawTitle=it.title||it.name_cn||it.name||it.orig||"";
+  const rawTitle=dispTitle;
   const nt=normHiddenTitle(rawTitle);
   const normId=String(it.id==null?"":it.id).replace(/^(bgm|mikan|tmdb|vip)-/,"");
   if(nt){
@@ -1907,7 +1921,8 @@ function applyCalendarHiddenDom(box){
     const nameEl=card.querySelector(".dp-name");
     const txt=(nameEl&&nameEl.textContent||"").trim()||(card.innerText||"").trim();
     const id=card.getAttribute("data-show")||card.getAttribute("data-vip-key")||"";
-    if(isCalendarHidden({title:txt,id:id})){card.remove();removed++;}
+    // DOM 兜底先按实际显示名做非中文过滤，再走内置/本机黑名单
+    if((txt&&!titleLooksChinese(txt))||isCalendarHidden({title:txt,id:id})){card.remove();removed++;}
   });
   if(removed){
     const head=box.querySelector(".dp-head .dp-count");
