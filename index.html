@@ -159,7 +159,10 @@ header.top{position:sticky;top:0;z-index:50;background:rgba(13,16,23,.86);backdr
 .dp-name{font-size:14px;font-weight:800;color:var(--txt);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.7em}
 .dp-sub{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dp-sub .dp-ep{color:var(--pri2);font-weight:700;margin-right:5px}
-.dp-badge-tv{position:absolute;left:7px;top:7px;z-index:3;font-size:10px;font-weight:900;letter-spacing:.5px;color:#fff;background:linear-gradient(135deg,#6366f1,#0ea5e9);padding:2px 7px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.4);pointer-events:none}
+.dp-badge-tv{position:absolute;left:7px;top:7px;z-index:3;font-size:10px;font-weight:900;letter-spacing:.5px;color:#fff;background:linear-gradient(135deg,#6366f1,#0ea5e9);padding:2px 7px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.4);pointer-events:none;white-space:nowrap}
+.dp-badge-tv.cn{background:linear-gradient(135deg,#ff5e7e,#ff9a3c)}
+.dp-badge-tv.kr{background:linear-gradient(135deg,#f472b6,#8b5cf6)}
+.dp-badge-tv.us{background:linear-gradient(135deg,#3b82f6,#0ea5e9)}
 .dp-sub .tv-tag{display:inline-block;font-size:10px;font-weight:800;color:#7dd3fc;background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.35);border-radius:6px;padding:0 5px;margin-right:5px;vertical-align:1px}
 /* 国漫会员提前看卡片 */
 .vip-card{text-decoration:none;color:inherit}
@@ -456,8 +459,9 @@ footer.foot a{color:var(--sub)}
         <div class="field" style="margin-top:14px">
           <label style="display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:700">
             <input type="checkbox" id="tvAutoToggle" style="width:17px;height:17px;accent-color:var(--pri2);flex:0 0 auto">
-            日历自动显示热门电视剧更新（全球热门 + 大陆热门，按播出日期入日历，无需手动加星）
+            日历自动显示大陆剧 / 韩剧 / 美剧更新（TMDB 正版排期，按播出日期入日历，无需手动加星）
           </label>
+          <p class="hint" style="margin:8px 0 0">大陆剧、韩剧、美剧的海报与播出集数来自 TMDB 公开元数据；「人人美剧 / 人人影视」类站点无合法公开接口且历史涉及侵权，未接入。点卡片可看详情并加入追剧。</p>
         </div>
       </div>
       <div class="panel">
@@ -541,7 +545,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261221-v4";
+const APP_VERSION="20261221-v5";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -590,7 +594,7 @@ const state={
   bgmCalendar:null, bgmLoaded:false, bgmLoading:false,
   mikanFeed:[], mikanCache:load("zc_mikan_cache",{}), mikanLoaded:false, mikanLoading:false, mikanFailAt:0,
   vipSchedule:load("zc_vip_schedule",[]),  // 用户手动添加的国漫会员排期 [{id,title,platform,tier,weekday,time,note}]
-  tvAutoCache:load("zc_tv_auto_cache",{fetchedAt:0,items:[]}), // TMDB 电视剧自动更新源 {fetchedAt,items:[{id,airDate,epLabel,kind,...}]}
+  tvAutoCache:load("zc_tv_auto_cache_v5",{fetchedAt:0,items:[]}), // 大陆/韩/美电视剧自动更新源 {fetchedAt,items:[{id,tvRegion,airDate,epLabel,kind,...}]}
   tvLoading:false, tvFailAt:0
 };
 // 首次使用：把示例剧默认加入追剧
@@ -1280,6 +1284,11 @@ function tvItemsForDate(k){
   const items=(state.tvAutoCache&&Array.isArray(state.tvAutoCache.items))?state.tvAutoCache.items:[];
   return items.filter(it=>it.airDate===k);
 }
+function tvRegionMeta(r){
+  if(r==="大陆剧")return{cls:"cn",label:"大陆剧"};
+  if(r==="韩剧")return{cls:"kr",label:"韩剧"};
+  return{cls:"us",label:"美剧"};
+}
 function tvDayCardHtml(it){
   const id=it.id;const followed=isFollowing(id);
   const poster=it.poster
@@ -1287,10 +1296,11 @@ function tvDayCardHtml(it){
     :'<span class="dp-ph" style="background:'+(it.color||gradientFor(it.title))+'">'+esc((it.title||"剧").slice(0,1))+'</span>';
   const ep=it.epLabel?'<span class="dp-ep">'+esc(it.epLabel)+'</span>':"";
   const kind=it.kind==="last"?"最近更新":"更新";
-  const sub='<span class="tv-tag">电视剧</span>'+ep+esc(String(it.airDate||"").replace(/-/g,"/"))+" "+kind;
+  const rm=tvRegionMeta(it.tvRegion);
+  const sub=ep+esc(String(it.airDate||"").replace(/-/g,"/"))+" "+kind;
   return '<div class="dp-card'+(followed?' followed':'')+'" data-show="'+id+'" title="'+esc(it.title)+'">'
     +'<div class="dp-poster">'+poster
-    +'<span class="dp-badge-tv">电视剧</span>'
+    +'<span class="dp-badge-tv '+rm.cls+'">'+rm.label+'</span>'
     +'<span class="dp-star" data-follow="'+id+'" title="'+(followed?'点击移出追剧':'点击加入追剧')+'">★</span></div>'
     +'<div class="dp-name">'+esc(it.title)+'</div>'
     +'<div class="dp-sub">'+sub+'</div></div>';
@@ -1305,31 +1315,56 @@ async function loadTvAuto(force){
   state.tvLoading=true;
   try{
     const opt={headers:{"Accept":"application/json"}};
-    const [trendR,cnR]=await Promise.allSettled([
-      fetch(tmdbUrl("/trending/tv/week",{page:1}),opt).then(r=>r.ok?r.json():Promise.reject(new Error("HTTP_"+r.status))),
-      fetch(tmdbUrl("/discover/tv",{page:1,sort_by:"popularity.desc",include_adult:false,with_origin_country:"CN"}),opt).then(r=>r.ok?r.json():Promise.reject(new Error("HTTP_"+r.status)))
-    ]);
-    const map=new Map();
-    const pushList=j=>{(j.results||[]).forEach(t=>{
-      if(t.media_type&&t.media_type!=="tv")return;
-      if(!t.first_air_date)return;
-      const g=t.genre_ids||[];
-      if(g.includes(10764)||g.includes(10767)||g.includes(10763))return; // 综艺/脱口秀/新闻
-      if(!map.has(t.id))map.set(t.id,t);
-    });};
-    if(trendR.status==="fulfilled")pushList(trendR.value);
-    if(cnR.status==="fulfilled")pushList(cnR.value);
-    const list=Array.from(map.values()).slice(0,36);
+    // 大陆/韩/美 三区：大陆=热门+近期新剧，韩剧=近期新剧，美剧=热门；排除动画/综艺/脱口秀/新闻
+    const TV_SOURCES=[
+      {region:"大陆剧",country:"CN",sort:"popularity.desc",limit:8},
+      {region:"大陆剧",country:"CN",sort:"first_air_date.desc",limit:14},
+      {region:"韩剧",country:"KR",sort:"first_air_date.desc",limit:20},
+      {region:"美剧",country:"US",sort:"popularity.desc",limit:20}
+    ];
+    // 列表源串行拉取，避免并发突发被限流导致某个区静默缺失
+    const srcRs=[];
+    for(const s of TV_SOURCES){
+      try{
+        const x=await fetch(tmdbUrl("/discover/tv",{page:1,sort_by:s.sort,include_adult:false,with_origin_country:s.country}),opt);
+        srcRs.push(x.ok?{status:"fulfilled",value:await x.json()}:{status:"rejected"});
+      }catch(e){srcRs.push({status:"rejected"});}
+    }
+    const merged=new Map();
+    srcRs.forEach((res,idx)=>{
+      if(res.status!=="fulfilled")return;
+      const src=TV_SOURCES[idx];
+      // 先按类型过滤（动画/综艺/脱口秀/新闻），再取配额，避免热门榜被脱口秀占满导致真人剧被截断
+      const kept=(res.value.results||[]).filter(t=>{
+        if(t.media_type&&t.media_type!=="tv")return false;
+        if(!t.first_air_date)return false;
+        const g=t.genre_ids||[];
+        if(g.includes(16)||g.includes(10764)||g.includes(10767)||g.includes(10763))return false;
+        return true;
+      }).slice(0,src.limit);
+      kept.forEach(t=>{
+        if(!merged.has(t.id))merged.set(t.id,{t:t,label:src.region});
+      });
+    });
+    const list=Array.from(merged.values()).slice(0,64);
     if(!list.length)throw new Error("empty");
     const today=new Date();today.setHours(0,0,0,0);
     const minD=addDays(today,-7),maxD=addDays(today,21);
-    const details=await Promise.allSettled(list.map(t=>
-      fetch(tmdbUrl("/tv/"+t.id,{}),opt).then(r=>r.ok?r.json():Promise.reject(new Error("HTTP_"+r.status)))
-    ));
+    // 详情分批并发，避免突发请求被 TMDB 限流静默丢弃
+    const details=[];
+    const TV_BATCH=6;
+    for(let bi=0;bi<list.length;bi+=TV_BATCH){
+      const batch=list.slice(bi,bi+TV_BATCH);
+      const rs=await Promise.allSettled(batch.map(x=>
+        fetch(tmdbUrl("/tv/"+x.t.id,{}),opt).then(r=>r.ok?r.json():Promise.reject(new Error("HTTP_"+r.status)))
+      ));
+      details.push(...rs);
+      if(bi+TV_BATCH<list.length)await new Promise(r=>setTimeout(r,250));
+    }
     const items=[];
     details.forEach((res,i)=>{
       if(res.status!=="fulfilled")return;
-      const t=res.value;
+      const t=res.value;const tvRegion=list[i].label;
       const next=t.next_episode_to_air,last=t.last_episode_to_air;
       let ep=null,kind="next";
       if(next&&next.air_date){const d=new Date(next.air_date+"T00:00:00");if(d>=today&&d<=maxD){ep=next;kind="next";}}
@@ -1337,6 +1372,7 @@ async function loadTvAuto(force){
       if(!ep||!ep.air_date)return;
       const item={
         id:"tmdb-"+t.id,tmdbId:t.id,title:t.name||t.original_name,orig:t.original_name,
+        tvRegion:tvRegion,
         genre:(t.genres&&t.genres[0])?t.genres[0].name:genreFromIds(t.genre_ids||[]),
         region:regionFromCountries(t.origin_country),
         poster:t.poster_path?("https://images.tmdb.org/t/p/w342"+t.poster_path):null,
@@ -1353,7 +1389,7 @@ async function loadTvAuto(force){
     });
     if(items.length){
       state.tvAutoCache={fetchedAt:Date.now(),items:items};
-      save("zc_tv_auto_cache",state.tvAutoCache);
+      save("zc_tv_auto_cache_v5",state.tvAutoCache);
       if(state.view==="calendar")renderDayDetail();
     }
   }catch(e){
