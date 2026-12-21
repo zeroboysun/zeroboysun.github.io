@@ -594,7 +594,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261222-v25";
+const APP_VERSION="20261222-v26";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -1885,16 +1885,32 @@ function calendarDisplayTitle(it){
   if(it.name_cn)return it.name_cn;
   return it.title||it.name||it.orig||"";
 }
-// 是否“带中文”：只要标题含任意 CJK 汉字（中文/繁体/日文汉字）即视为带中文并保留；
-// 仅完全不含汉字的纯英文/纯假名/纯韩文/数字符号才判定为非中文（兼容“中文 + 英文/数字/符号”混合标题）
+// 是否“带汉字”：标题含任意 CJK 汉字（中文/繁体/日文汉字）即返回 true（仅作基础判定）
 function titleLooksChinese(t){
   return /[\u4e00-\u9fff\u3400-\u4dbf]/.test(String(t==null?"":t));
 }
+// v26 日历标题保留规则（仅作用于日历页，按用户确认的“外文字符数 ≥2 即删”口径）：
+// 1) 完全不含汉字（纯英文/纯日文假名/纯韩文/数字符号）→ 屏蔽；
+// 2) 含汉字且只混英文拉丁字母/数字/标点（如“进击的巨人 Attack on Titan”“世界计划 feat. 初音未来”）→ 保留；
+// 3) 含汉字时，统计“其他语言”字符（日文假名/韩文谚文/西里尔/泰文/阿拉伯/天城文等，英文拉丁字母不计入）：
+//    数量 ≥2 → 屏蔽（如“歯ならび～ズ”含多个假名）；仅 0~1 个零星外文字符 → 保留。
+// 注：日文汉字与中文同属 CJK 统一表意文字无法按字形区分，故“其他语言”以假名/谚文等拼音文字为明确信号；
+//     日文间隔号 U+30FB（・）不纳入假名区间，避免误伤中文标题里的间隔号。
+const CALENDAR_OTHER_LANG_RE=/[\u3040-\u309f\u30a1-\u30fa\u30fc\uac00-\ud7af\u1100-\u11ff\u3130-\u318f\u0400-\u04ff\u0e00-\u0e7f\u0600-\u06ff\u0900-\u097f]/g;
+function calendarTitleAllowed(t){
+  const s=String(t==null?"":t);
+  if(!s.trim())return true; // 空标题不据此屏蔽，交给其它逻辑
+  const hasHan=/[\u4e00-\u9fff\u3400-\u4dbf]/.test(s);
+  if(!hasHan)return false; // 无汉字：纯英文/假名/韩文/数字符号一律屏蔽
+  const otherCount=(s.match(CALENDAR_OTHER_LANG_RE)||[]).length;
+  if(otherCount>=2)return false; // 汉字 + 两个及以上其他语言字符 → 屏蔽
+  return true; // 汉字 + 英文/数字/标点，或仅 0~1 个零星其他语言字符 → 保留
+}
 function isCalendarHidden(it){
   if(!it)return false;
-  // 通用规则：标题不含任何汉字（纯英文/假名/韩文等）才屏蔽；只要带中文/汉字一律保留（仅作用于日历页，不影响发现/我的追剧）
+  // v26 通用规则：无汉字（纯英文/假名/韩文）屏蔽；汉字+英文/数字保留；汉字混 ≥2 个日/韩等其他语言字符屏蔽（仅日历页，不影响发现/我的追剧）
   const dispTitle=calendarDisplayTitle(it);
-  if(dispTitle&&!titleLooksChinese(dispTitle))return true;
+  if(dispTitle&&!calendarTitleAllowed(dispTitle))return true;
   // 各源标题字段不一：通用 title，Bangumi 用 name_cn/name，蜜柑/事件用 title/orig
   const rawTitle=dispTitle;
   const nt=normHiddenTitle(rawTitle);
@@ -1921,8 +1937,8 @@ function applyCalendarHiddenDom(box){
     const nameEl=card.querySelector(".dp-name");
     const txt=(nameEl&&nameEl.textContent||"").trim()||(card.innerText||"").trim();
     const id=card.getAttribute("data-show")||card.getAttribute("data-vip-key")||"";
-    // DOM 兜底先按实际显示名做非中文过滤，再走内置/本机黑名单
-    if((txt&&!titleLooksChinese(txt))||isCalendarHidden({title:txt,id:id})){card.remove();removed++;}
+    // DOM 兜底先按实际显示名做 v26 语言细分过滤，再走内置/本机黑名单
+    if((txt&&!calendarTitleAllowed(txt))||isCalendarHidden({title:txt,id:id})){card.remove();removed++;}
   });
   if(removed){
     const head=box.querySelector(".dp-head .dp-count");
