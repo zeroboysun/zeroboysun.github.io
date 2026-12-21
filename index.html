@@ -545,7 +545,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261221-v6";
+const APP_VERSION="20261221-v7";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -558,6 +558,15 @@ const WEEK_CN_MON=["周一","周二","周三","周四","周五","周六","周日
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
 function load(k,fb){try{const v=localStorage.getItem(k);return v?JSON.parse(v):fb;}catch(e){return fb;}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+// TMDB 剧集 id 必须是纯数字；过滤 tmdb-t1 之类早期测试/误写的脏 key，避免请求 /tv/t1 报 404
+function validTmdbId(id){return /^\d+$/.test(String(id==null?"":id));}
+function cleanDirtyFollowing(){
+  let changed=false;
+  Object.keys(state.following).forEach(k=>{
+    if(k.startsWith("tmdb-")&&!validTmdbId(k.slice(5))){delete state.following[k];changed=true;}
+  });
+  if(changed)save("zc_following",state.following);
+}
 function toast(msg,type){const w=$("#toastWrap");const t=document.createElement("div");t.className="toast "+(type||"");t.textContent=msg;w.appendChild(t);setTimeout(()=>{t.style.opacity="0";t.style.transition="opacity .3s";setTimeout(()=>t.remove(),320);},2400);}
 function debounce(fn,ms){let h;return(...a)=>{clearTimeout(h);h=setTimeout(()=>fn(...a),ms);};}
 function fmtCountdown(ms){if(ms<=0)return"更新中";const m=Math.floor(ms/60000);const d=Math.floor(m/1440),h=Math.floor(m%1440/60),mm=m%60;if(d>0)return d+"天"+h+"小时";if(h>0)return h+"小时"+mm+"分";return mm+"分钟";}
@@ -597,6 +606,8 @@ const state={
   tvAutoCache:load("zc_tv_auto_cache_v5",{fetchedAt:0,items:[]}), // 大陆/韩/美电视剧自动更新源 {fetchedAt,items:[{id,tvRegion,airDate,epLabel,kind,...}]}
   tvLoading:false, tvFailAt:0
 };
+// 清理早期残留的非法 TMDB 关注 key（如 tmdb-t1），避免详情请求 404
+cleanDirtyFollowing();
 // 首次使用：把示例剧默认加入追剧
 if(Object.keys(state.following).length===0){
   DEMO.forEach(s=>{state.following[s.id]={status:"watching",watched:0,addedAt:Date.now(),source:"demo"};});
@@ -1152,8 +1163,10 @@ async function syncTmdbFollowing(){
   let ok=0;
   await Promise.all(ids.map(async id=>{
     const f=state.following[id];
+    const tmdbId=f.tmdbId||id.replace("tmdb-","");
+    if(!validTmdbId(tmdbId))return; // 非法 id（如 tmdb-t1）跳过，不发请求
     try{
-      const d=await tmdbDetail(f.tmdbId||id.replace("tmdb-",""));
+      const d=await tmdbDetail(tmdbId);
       mergeTmdbCache(id,d);ok++;
     }catch(e){/* 忽略单部失败 */}
   }));
@@ -1634,8 +1647,10 @@ async function ensureShowRegions(list){
   if(!missing.length)return;
   missing.forEach(s=>{regionPending.add(s.id);regionTried.add(s.id);});
   await Promise.allSettled(missing.map(async s=>{
+    const tmdbId=s.tmdbId||String(s.id).replace("tmdb-","");
+    if(!validTmdbId(tmdbId)){regionPending.delete(s.id);return;}
     try{
-      const d=await tmdbDetail(s.tmdbId||String(s.id).replace("tmdb-",""));
+      const d=await tmdbDetail(tmdbId);
       mergeTmdbCache(s.id,d);save("zc_tmdb_cache",state.tmdbCache);
     }catch(e){/* 单部补全失败则本次会话不再重试，刷新页面后可再试 */}
     finally{regionPending.delete(s.id);}
@@ -1769,8 +1784,9 @@ function toggleFollow(id){
     }
     save("zc_following",state.following);
     toast("已加入追剧","ok");
-    if(id.startsWith("tmdb-")&&!(state.tmdbCache[id]&&state.tmdbCache[id].nextAir)){
-      tmdbDetail(id.replace("tmdb-","")).then(d=>{mergeTmdbCache(id,d);save("zc_tmdb_cache",state.tmdbCache);renderAll();}).catch(()=>{});
+    const followTmdbId=id.startsWith("tmdb-")?id.replace("tmdb-",""):"";
+    if(validTmdbId(followTmdbId)&&!(state.tmdbCache[id]&&state.tmdbCache[id].nextAir)){
+      tmdbDetail(followTmdbId).then(d=>{mergeTmdbCache(id,d);save("zc_tmdb_cache",state.tmdbCache);renderAll();}).catch(()=>{});
     }
   }
   renderAll();
@@ -1780,6 +1796,7 @@ function toggleFollow(id){
 function openShow(id){
   if(id.startsWith("mikan-")){openAnimeModal(id);return;}
   if(id.startsWith("bgm-")){openAnimeModal(id);return;}
+  if(id.startsWith("tmdb-")&&!validTmdbId(id.slice(5))){toast("该条目数据异常，已忽略");return;}
   const s=getShow(id);if(!s){toast("剧集数据不存在");return;}
   const f=state.following[id]||{};
   const next=nextAirOf(s);
