@@ -545,7 +545,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261221-v5";
+const APP_VERSION="20261221-v6";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -1556,25 +1556,50 @@ function toggleAnimeRec(id){
   toggleFollow(id);
 }
 function renderCountdown(){
-  const list=Object.keys(state.following).map(getShow).filter(Boolean);
-  const withNext=list.map(s=>({s,next:nextAirOf(s)})).filter(x=>x.next).sort((a,b)=>a.next-b.next).slice(0,8);
-  const box=$("#countdownList");
-  if(!withNext.length){box.innerHTML='<div class="empty">还没有在追的剧集<br>去「发现」加入吧</div>';return;}
   const now=Date.now();
-  box.innerHTML=withNext.map(({s,next})=>{
+  // 1) 已关注且有未来排期的剧
+  const list=Object.keys(state.following).map(getShow).filter(Boolean);
+  const rows=list.map(s=>({s,next:nextAirOf(s),sub:"",tv:false})).filter(x=>x.next);
+  // 2) 电视剧自动源（大陆/韩/美）中未关注、未来将播的剧，并入“即将更新”
+  if(tvAutoEnabled()&&state.tvAutoCache&&Array.isArray(state.tvAutoCache.items)){
+    const todayK=dkey(new Date());
+    state.tvAutoCache.items.forEach(it=>{
+      if(!it||!it.id||isFollowing(it.id))return;
+      if(it.kind!=="next"||!it.airDate||it.airDate<todayK)return;
+      const s=getShow(it.id)||it;
+      const next=new Date(it.airDate+"T20:00:00");
+      if(isNaN(next))return;
+      const rm=tvRegionMeta(it.tvRegion);
+      rows.push({s,next,sub:rm.label+(it.epLabel?" · "+it.epLabel:""),tv:true});
+    });
+  }
+  // 已关注剧与电视剧自动源合并：电视剧最多 4 部，总计 10 条，按时间排序
+  const followingRows=rows.filter(r=>!r.tv);
+  const tvRows=rows.filter(r=>r.tv).slice(0,4);
+  const withNext=followingRows.concat(tvRows).sort((a,b)=>a.next-b.next).slice(0,10);
+  const box=$("#countdownList");
+  if(!withNext.length){box.innerHTML='<div class="empty">近期暂无更新<br>去「发现」加入或开启电视剧源</div>';return;}
+  box.innerHTML=withNext.map(({s,next,sub,tv})=>{
     const ms=next.getTime()-now;const soon=ms<24*3600*1000;
+    const meta=sub||(esc(s.genre)+" · "+fmtDateTime(next.toISOString()));
+    const right=tv?('<div class="count-time">'+(next.getMonth()+1)+"/"+next.getDate()+'</div>')
+      :('<div class="count-time '+(soon?"soon":"")+'">'+fmtCountdown(ms)+'</div>');
     return '<div class="count-item" data-show="'+s.id+'">'+coverHtml(s)+
-      '<div class="count-info"><div class="n">'+esc(s.title)+'</div><div class="m">'+esc(s.genre)+' · '+fmtDateTime(next.toISOString())+'</div></div>'+
-      '<div class="count-time '+(soon?"soon":"")+'">'+fmtCountdown(ms)+'</div></div>';
+      '<div class="count-info"><div class="n">'+esc(s.title)+'</div><div class="m">'+meta+'</div></div>'+right+'</div>';
   }).join("");
   $$("#countdownList [data-show]").forEach(el=>el.addEventListener("click",()=>openShow(el.dataset.show)));
 }
 function renderToday(){
   const now=new Date();const k=dkey(now);
   const evs=eventsInRange(now,addDays(now,1)).filter(e=>e.date===k);
+  // 当天电视剧自动源（未关注、未在事件中重复）
+  const evIds=new Set(evs.map(e=>e.showId));
+  const tvToday=tvAutoEnabled()?tvItemsForDate(k).filter(it=>!evIds.has(it.id)&&!isFollowing(it.id)):[];
   const box=$("#todayList");
-  if(!evs.length){box.innerHTML='<div class="empty">今天没有更新<br>好好休息，明天继续追～</div>';return;}
-  box.innerHTML=evs.map(e=>{const s=getShow(e.showId);return '<div class="count-item" data-show="'+e.showId+'">'+coverHtml(s||{title:e.title,color:gradientFor(e.title)})+'<div class="count-info"><div class="n">'+esc(e.title)+'</div><div class="m">'+e.time+' · '+esc(e.epLabel)+'</div></div><div class="count-time">今日</div></div>';}).join("");
+  if(!evs.length&&!tvToday.length){box.innerHTML='<div class="empty">今天没有更新<br>好好休息，明天继续追～</div>';return;}
+  const evHtml=evs.map(e=>{const s=getShow(e.showId);return '<div class="count-item" data-show="'+e.showId+'">'+coverHtml(s||{title:e.title,color:gradientFor(e.title)})+'<div class="count-info"><div class="n">'+esc(e.title)+'</div><div class="m">'+e.time+' · '+esc(e.epLabel)+'</div></div><div class="count-time">今日</div></div>';}).join("");
+  const tvHtml=tvToday.map(it=>{const s=getShow(it.id)||it;const rm=tvRegionMeta(it.tvRegion);return '<div class="count-item" data-show="'+it.id+'">'+coverHtml(s)+'<div class="count-info"><div class="n">'+esc(it.title)+'</div><div class="m">'+rm.label+(it.epLabel?" · "+esc(it.epLabel):"")+'</div></div><div class="count-time">今日</div></div>';}).join("");
+  box.innerHTML=evHtml+tvHtml;
   $$("#todayList [data-show]").forEach(el=>el.addEventListener("click",()=>openShow(el.dataset.show)));
 }
 
@@ -1753,19 +1778,8 @@ function toggleFollow(id){
 
 /* ================= 详情弹窗 ================= */
 function openShow(id){
-  if(id.startsWith("mikan-")){
-    const mid=id.replace("mikan-","");
-    const it=(state.mikanFeed||[]).find(x=>String(x.id)===mid);
-    const url=(it&&it.url)||("https://mikanime.tv/Home/Bangumi/"+mid);
-    if(url)window.open(url,"_blank","noopener");
-    return;
-  }
-  if(id.startsWith("bgm-")){
-    const b=getShow(id);let url=b&&b.url;
-    if(!url){const bid=Number(id.replace("bgm-",""));(state.bgmCalendar||[]).forEach(g=>(g.items||[]).forEach(it=>{if(it.id===bid)url=it.url;}));}
-    if(url){window.open(url,"_blank","noopener");}
-    return;
-  }
+  if(id.startsWith("mikan-")){openAnimeModal(id);return;}
+  if(id.startsWith("bgm-")){openAnimeModal(id);return;}
   const s=getShow(id);if(!s){toast("剧集数据不存在");return;}
   const f=state.following[id]||{};
   const next=nextAirOf(s);
@@ -1782,7 +1796,9 @@ function openShow(id){
         (s.rating?'<span class="chip" style="color:var(--gold)">★ '+s.rating+'</span>':'')+
         '<span class="chip">'+esc(s.network||"")+'</span></div></div></div>'+
     '<div class="modal-body">'+
-      (next?'<div class="kv"><span class="k">下次更新</span><span class="v" style="color:var(--pri2)">'+fmtDateTime(next.toISOString())+'（'+fmtCountdown(next.getTime()-Date.now())+'）</span></div>':'<div class="kv"><span class="k">更新排期</span><span class="v">暂无未来排期</span></div>')+
+      (next?'<div class="kv"><span class="k">下次更新</span><span class="v" style="color:var(--pri2)">'+fmtDateTime(next.toISOString())+'（'+fmtCountdown(next.getTime()-Date.now())+'）</span></div>':'')+
+      (!next&&s.airDate?'<div class="kv"><span class="k">'+(s.kind==="last"?"最近更新":"更新日期")+'</span><span class="v" style="color:var(--pri2)">'+esc(String(s.airDate).replace(/-/g,"/"))+(s.epLabel?" · "+esc(s.epLabel):"")+'</span></div>':'')+
+      (!next&&!s.airDate?'<div class="kv"><span class="k">更新排期</span><span class="v">暂无未来排期</span></div>':'')+
       (s.nextEpLabel?'<div class="kv"><span class="k">下一集</span><span class="v">'+esc(s.nextEpLabel)+(s.nextEpName?" · "+esc(s.nextEpName):"")+'</span></div>':'')+
       '<p class="overview">'+esc(s.overview||"暂无简介。")+'</p>'+
       (followed?'<div class="progress-big"><button class="pbtn" id="mMinus">−</button><span class="pv">已看 '+watched+(total?" / "+total:"")+' 集</span><button class="pbtn" id="mPlus">＋</button>'+
@@ -1801,6 +1817,111 @@ function openShow(id){
   }else{
     $("#mFollow").onclick=()=>{toggleFollow(id);openShow(id);};
   }
+}
+// 蜜柑 / Bangumi 动漫：站内弹窗展示简介，不自动跳转外链
+function findBgmItem(bid){
+  let found=null;
+  (state.bgmCalendar||[]).forEach(g=>(g.items||[]).forEach(it=>{if(Number(it.id)===Number(bid))found=it;}));
+  return found;
+}
+function findMikanItem(mid){
+  return (state.mikanFeed||[]).find(x=>String(x.id)===String(mid))||null;
+}
+function openAnimeModal(id){
+  const isBgm=id.startsWith("bgm-");
+  const rawId=id.replace(isBgm?"bgm-":"mikan-","");
+  let s=getShow(id);
+  let sourceLabel=isBgm?"Bangumi":"蜜柑计划";
+  let extUrl="";
+  if(isBgm){
+    const it=findBgmItem(rawId);
+    if(it)s=bgmToShow(it);
+    extUrl=(s&&s.url)||("https://bgm.tv/subject/"+rawId);
+  }else{
+    const it=findMikanItem(rawId);
+    if(it)s=mikanToShow(it);
+    extUrl=(s&&s.url)||("https://mikanime.tv/Home/Bangumi/"+rawId);
+  }
+  if(!s){toast("动漫数据不存在");return;}
+  const followed=isFollowing(id);
+  const poster=s.poster||null;
+  const heroPh=poster?"":('<div class="ph" style="background:'+(s.color||gradientFor(s.title))+'">'+esc((s.title||"番").slice(0,1))+'</div>');
+  const metaChips=[
+    '<span class="chip genre">'+esc(sourceLabel)+'</span>',
+    s.rating?'<span class="chip" style="color:var(--gold)">★ '+s.rating+'</span>':"",
+    s.firstAir?'<span class="chip">'+esc(s.firstAir)+'</span>':"",
+    '<span class="chip status-连载中">'+esc(s.status||"连载中")+'</span>'
+  ].join("");
+  $("#modalBox").innerHTML=
+    '<div class="modal-hero">'+heroPh+
+      (poster?'<img src="'+poster+'" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(2px) brightness(.55)" onerror="this.style.display=\'none\'">':"")+
+      '<button class="modal-close" id="modalClose">✕</button>'+
+      '<div class="hero-info"><h3>'+esc(s.title)+'</h3><div class="meta">'+metaChips+'</div></div></div>'+
+    '<div class="modal-body">'+
+      '<p class="overview" id="animeOverview">'+(s.overview&&!/前往蜜柑查看详情/.test(s.overview)?esc(s.overview):'<span style="color:var(--mut)">简介加载中…</span>')+'</p>'+
+      '<div class="modal-actions">'+
+        (followed?'<button class="btn" id="mUnfollow">移出追剧</button>':'<button class="btn primary" id="mFollow">＋ 加入追剧</button>')+
+        '<a class="btn" href="'+extUrl+'" target="_blank" rel="noopener">在'+sourceLabel+'打开 ↗</a>'+
+      '</div></div>';
+  $("#modalMask").classList.add("show");
+  $("#modalClose").onclick=closeModal;
+  const refresh=()=>openAnimeModal(id);
+  if(followed){$("#mUnfollow").onclick=()=>{toggleFollow(id);closeModal();};}
+  else{$("#mFollow").onclick=()=>{toggleFollow(id);refresh();};}
+  // 简介缺失时按需异步补全（不跳转页面）
+  const ov=$("#animeOverview");
+  const hasReal=s.overview&&!/前往蜜柑查看详情/.test(s.overview);
+  if(!hasReal){
+    if(isBgm)fetchBgmSummary(rawId,ov,id);
+    else fetchMikanSummary(rawId,ov,id);
+  }
+}
+// Bangumi 详情接口补简介（浏览器侧直连 api.bgm.tv）
+async function fetchBgmSummary(bid,ovEl,modalId){
+  try{
+    const r=await fetch("https://api.bgm.tv/v0/subjects/"+encodeURIComponent(bid),{headers:{"Accept":"application/json"}});
+    if(!r.ok)throw new Error("HTTP_"+r.status);
+    const d=await r.json();
+    const summary=(d.summary||"").trim();
+    if(summary){
+      const it=findBgmItem(bid);
+      if(it){it.summary=summary;if(state.bgmCache["bgm-"+bid]){state.bgmCache["bgm-"+bid].overview=summary;save("zc_bgm_cache",state.bgmCache);}}
+      if(ovEl)ovEl.textContent=summary;
+    }else if(ovEl){ovEl.innerHTML='<span style="color:var(--mut)">暂无简介，可点下方按钮在 Bangumi 查看。</span>';}
+  }catch(e){if(ovEl)ovEl.innerHTML='<span style="color:var(--mut)">简介暂时加载失败，可点下方按钮在 Bangumi 查看。</span>';}
+}
+// 蜜柑详情页经代理抓取简介（自定义代理优先，公共代理兜底）
+async function fetchMikanSummary(mid,ovEl,modalId){
+  const target="https://mikanime.tv/Home/Bangumi/"+mid;
+  const custom=(state.settings.mikanProxy||"").trim();
+  const builders=[];
+  if(custom)builders.push(u=>custom+encodeURIComponent(u));
+  builders.push(
+    u=>"https://api.allorigins.win/raw?url="+encodeURIComponent(u),
+    u=>"https://api.codetabs.com/v1/proxy?quest="+encodeURIComponent(u),
+    u=>"https://cors.eu.org/"+u
+  );
+  let html="";
+  for(const build of builders){
+    try{
+      const ctrl=new AbortController();const to=setTimeout(()=>ctrl.abort(),18000);
+      const r=await fetch(build(target),{signal:ctrl.signal,headers:{"Accept":"text/html,*/*"}});
+      clearTimeout(to);
+      if(r.ok){const t=await r.text();if(t&&t.length>200)html=t;if(html)break;}
+    }catch(e){}
+  }
+  let intro="";
+  if(html){
+    const m=html.match(/<p[^>]*class="[^"]*bangumi-intro[^"]*"[^>]*>([\s\S]*?)<\/p>/i)
+      ||html.match(/<div[^>]*class="[^"]*intro[^"]*"[^>]*>([\s\S]*?)<\/div>/i)
+      ||html.match(/<p[^>]*id="[^"]*intro[^"]*"[^>]*>([\s\S]*?)<\/p>/i);
+    if(m)intro=decodeEntities(m[1].replace(/<[^>]+>/g,"").replace(/\s+/g," ").trim());
+  }
+  if(intro){
+    const it=findMikanItem(mid);
+    if(it){it.description=intro;if(state.mikanCache["mikan-"+mid]){state.mikanCache["mikan-"+mid].overview=intro;save("zc_mikan_cache",state.mikanCache);}}
+    if(ovEl)ovEl.textContent=intro;
+  }else if(ovEl){ovEl.innerHTML='<span style="color:var(--mut)">暂无简介，可点下方按钮在蜜柑计划查看。</span>';}
 }
 function closeModal(){$("#modalMask").classList.remove("show");}
 $("#modalMask").addEventListener("click",e=>{if(e.target.id==="modalMask")closeModal();});
