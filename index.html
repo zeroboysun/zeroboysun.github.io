@@ -545,7 +545,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261221-v7";
+const APP_VERSION="20261221-v8";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -685,7 +685,7 @@ function nextAirOf(show){
 function bgmToShow(it){
   return {
     id:"bgm-"+it.id, bgmId:it.id, title:it.name_cn||it.name||"未命名", orig:it.name||"",
-    genre:"动画", genreIds:[16], region:"动漫", source:"bangumi", network:"Bangumi",
+    genre:"动画", genreIds:[16], region:"动漫", source:"bangumi", network:"",
     status:"连载中", rating:(it.rating&&it.rating.score)||0,
     color:gradientFor(it.name_cn||it.name||"bgm"),
     poster:(it.images&&it.images.large)?String(it.images.large).replace(/^http:\/\//,"https://"):null,
@@ -706,7 +706,7 @@ function bgmDayCardHtml(it,dateKey){
   const title=it.name_cn||it.name||"未命名";
   const ds=String(dateKey||"").replace(/-/g,"/");
   const score=(it.rating&&it.rating.score)?(" · ★"+it.rating.score):"";
-  const sub='<span class="dp-ep">Bangumi</span>'+esc(ds)+" 更新"+score;
+  const sub=esc(ds)+" 更新"+score;
   return '<div class="dp-card'+(followed?' followed':'')+'" data-show="'+id+'" title="'+esc(title)+'">'
     +'<div class="dp-poster">'+(poster?'<img src="'+poster+'" loading="lazy" onerror="this.style.display=\'none\'">':'<span class="dp-ph">'+esc(title.slice(0,1))+'</span>')
     +'<span class="dp-star" data-follow="'+id+'" title="'+(followed?'点击移出追剧':'点击加入追剧')+'">★</span></div>'
@@ -807,10 +807,10 @@ function mikanItemsForDate(date){
 function mikanToShow(it){
   return {
     id:"mikan-"+it.id, mikanId:it.id, title:it.title, orig:"",
-    genre:"动画", genreIds:[16], region:"动漫", source:"mikan", network:"蜜柑计划",
+    genre:"动画", genreIds:[16], region:"动漫", source:"mikan", network:"",
     status:"连载中", rating:0, color:gradientFor(it.title||"mikan"),
     poster:it.cover||null, backdrop:null,
-    overview:"来自蜜柑计划的动漫更新，点击封面前往蜜柑查看详情与下载。",
+    overview:"",
     firstAir:it.date||"", url:it.url||("https://mikanime.tv/Home/Bangumi/"+it.id), episodes:0
   };
 }
@@ -838,7 +838,7 @@ function mikanDayCardHtml(it,dateKey){
   const followed=isFollowing(id);
   const title=it.title||"未命名";
   const ds=String(dateKey||"").replace(/-/g,"/");
-  const sub='<span class="dp-ep">蜜柑</span>'+esc(ds)+" 更新";
+  const sub=esc(ds)+" 更新";
   const cover=it.cover?String(it.cover).replace(/&/g,"&amp;"):"";
   const errArg=JSON.stringify(title).replace(/&/g,"&amp;").replace(/"/g,"&quot;");
   const poster=cover
@@ -1631,7 +1631,7 @@ function showCard(s){
       '<span class="status-tag chip status-'+s.status+'">'+esc(s.status||"")+'</span>'+
       (s.rating?'<span class="rating">★ '+s.rating+'</span>':'')+'</div>'+
     '<div class="show-body"><div class="title">'+esc(s.title)+'</div>'+
-      '<div class="meta"><span class="chip genre">'+esc(s.genre||"")+'</span><span class="chip">'+esc(s.network||"")+'</span></div>'+
+      '<div class="meta"><span class="chip genre">'+esc(s.genre||"")+'</span>'+((s.network&&s.network!==s.genre)?'<span class="chip">'+esc(s.network)+'</span>':"")+'</div>'+
       '<div class="next">'+(next?'下次更新 <b>'+fmtCountdown(next.getTime()-Date.now())+'</b>':'<span style="color:var(--mut)">暂无排期</span>')+'</div>'+
       '<div class="progress-row">'+
         '<button class="pbtn" data-act="minus" data-id="'+s.id+'" title="减少一集">−</button>'+
@@ -1811,7 +1811,7 @@ function openShow(id){
       '<div class="hero-info"><h3>'+esc(s.title)+'</h3><div class="meta">'+
         '<span class="chip genre">'+esc(s.genre||"")+'</span><span class="chip status-'+s.status+'">'+esc(s.status||"")+'</span>'+
         (s.rating?'<span class="chip" style="color:var(--gold)">★ '+s.rating+'</span>':'')+
-        '<span class="chip">'+esc(s.network||"")+'</span></div></div></div>'+
+        (s.network?'<span class="chip">'+esc(s.network)+'</span>':"")+'</div></div></div>'+
     '<div class="modal-body">'+
       (next?'<div class="kv"><span class="k">下次更新</span><span class="v" style="color:var(--pri2)">'+fmtDateTime(next.toISOString())+'（'+fmtCountdown(next.getTime()-Date.now())+'）</span></div>':'')+
       (!next&&s.airDate?'<div class="kv"><span class="k">'+(s.kind==="last"?"最近更新":"更新日期")+'</span><span class="v" style="color:var(--pri2)">'+esc(String(s.airDate).replace(/-/g,"/"))+(s.epLabel?" · "+esc(s.epLabel):"")+'</span></div>':'')+
@@ -1848,7 +1848,6 @@ function openAnimeModal(id){
   const isBgm=id.startsWith("bgm-");
   const rawId=id.replace(isBgm?"bgm-":"mikan-","");
   let s=getShow(id);
-  let sourceLabel=isBgm?"Bangumi":"蜜柑计划";
   let extUrl="";
   if(isBgm){
     const it=findBgmItem(rawId);
@@ -1864,7 +1863,6 @@ function openAnimeModal(id){
   const poster=s.poster||null;
   const heroPh=poster?"":('<div class="ph" style="background:'+(s.color||gradientFor(s.title))+'">'+esc((s.title||"番").slice(0,1))+'</div>');
   const metaChips=[
-    '<span class="chip genre">'+esc(sourceLabel)+'</span>',
     s.rating?'<span class="chip" style="color:var(--gold)">★ '+s.rating+'</span>':"",
     s.firstAir?'<span class="chip">'+esc(s.firstAir)+'</span>':"",
     '<span class="chip status-连载中">'+esc(s.status||"连载中")+'</span>'
@@ -1878,7 +1876,7 @@ function openAnimeModal(id){
       '<p class="overview" id="animeOverview">'+(s.overview&&!/前往蜜柑查看详情/.test(s.overview)?esc(s.overview):'<span style="color:var(--mut)">简介加载中…</span>')+'</p>'+
       '<div class="modal-actions">'+
         (followed?'<button class="btn" id="mUnfollow">移出追剧</button>':'<button class="btn primary" id="mFollow">＋ 加入追剧</button>')+
-        '<a class="btn" href="'+extUrl+'" target="_blank" rel="noopener">在'+sourceLabel+'打开 ↗</a>'+
+        '<a class="btn" href="'+extUrl+'" target="_blank" rel="noopener">查看详情 ↗</a>'+
       '</div></div>';
   $("#modalMask").classList.add("show");
   $("#modalClose").onclick=closeModal;
@@ -1904,8 +1902,8 @@ async function fetchBgmSummary(bid,ovEl,modalId){
       const it=findBgmItem(bid);
       if(it){it.summary=summary;if(state.bgmCache["bgm-"+bid]){state.bgmCache["bgm-"+bid].overview=summary;save("zc_bgm_cache",state.bgmCache);}}
       if(ovEl)ovEl.textContent=summary;
-    }else if(ovEl){ovEl.innerHTML='<span style="color:var(--mut)">暂无简介，可点下方按钮在 Bangumi 查看。</span>';}
-  }catch(e){if(ovEl)ovEl.innerHTML='<span style="color:var(--mut)">简介暂时加载失败，可点下方按钮在 Bangumi 查看。</span>';}
+    }else if(ovEl){ovEl.innerHTML='<span style="color:var(--mut)">暂无简介，可点下方按钮查看详情。</span>';}
+  }catch(e){if(ovEl)ovEl.innerHTML='<span style="color:var(--mut)">简介暂时加载失败，可点下方按钮查看详情。</span>';}
 }
 // 蜜柑详情页经代理抓取简介（自定义代理优先，公共代理兜底）
 async function fetchMikanSummary(mid,ovEl,modalId){
@@ -1938,7 +1936,7 @@ async function fetchMikanSummary(mid,ovEl,modalId){
     const it=findMikanItem(mid);
     if(it){it.description=intro;if(state.mikanCache["mikan-"+mid]){state.mikanCache["mikan-"+mid].overview=intro;save("zc_mikan_cache",state.mikanCache);}}
     if(ovEl)ovEl.textContent=intro;
-  }else if(ovEl){ovEl.innerHTML='<span style="color:var(--mut)">暂无简介，可点下方按钮在蜜柑计划查看。</span>';}
+  }else if(ovEl){ovEl.innerHTML='<span style="color:var(--mut)">暂无简介，可点下方按钮查看详情。</span>';}
 }
 function closeModal(){$("#modalMask").classList.remove("show");}
 $("#modalMask").addEventListener("click",e=>{if(e.target.id==="modalMask")closeModal();});
