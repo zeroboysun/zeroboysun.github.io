@@ -182,7 +182,11 @@ header.top{position:sticky;top:0;z-index:50;background:rgba(13,16,23,.86);backdr
 .tv-week-head .tw-hint{font-size:11.5px;color:var(--mut)}
 .tv-week-head .tw-more{margin-left:auto;font-size:12px;font-weight:800;color:var(--pri2);cursor:pointer;background:none;border:none;font-family:inherit;padding:2px 4px}
 /* 国漫会员提前看卡片 */
-.vip-card{text-decoration:none;color:inherit}
+.vip-card{text-decoration:none;color:inherit;cursor:pointer}
+.vip-card:focus-visible{outline:2px solid var(--pri);outline-offset:2px;border-radius:14px}
+.vip-modal-meta{margin-bottom:14px}
+.vip-modal-note{display:block;font-size:13px;line-height:1.65;color:var(--sub);background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.vip-modal-source{margin-top:14px;font-size:12px;color:var(--mut)}
 .vip-poster{display:flex;flex-direction:column;justify-content:space-between;padding:10px;gap:6px}
 .vip-poster::after{background:linear-gradient(180deg,rgba(0,0,0,.12) 0%,rgba(0,0,0,.05) 40%,rgba(0,0,0,.55) 100%)}
 .vip-top{display:flex;align-items:center;justify-content:space-between;gap:6px;position:relative;z-index:2}
@@ -572,7 +576,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261221-v12";
+const APP_VERSION="20261221-v13";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -1003,7 +1007,6 @@ function vipDayCardHtml(it){
   const tierLabel=vipTierLabel(it);
   const tierShort=vipTierShort(it);
   const wdName=["周一","周二","周三","周四","周五","周六","周日"][Number(it.weekday)-1]||"";
-  const url=p.search(it.title);
   const note=it.note||(it.tier==="SVIP"?"会员抢先看":"会员更新");
   const cached=vipCoverCache[it.title];
   const cover=it.cover||(it.noCover?"":(cached||""));
@@ -1012,7 +1015,8 @@ function vipDayCardHtml(it){
     : (it.noCover
         ? ''
         : '<img class="vip-img" data-vip-cover="'+esc(it.title)+'" data-vip-title="'+esc(it.title)+'" alt="" loading="eager" referrerpolicy="no-referrer" onerror="vipImgError(this)">');
-  return '<a class="dp-card vip-card" data-vip-title="'+esc(it.title)+'" href="'+url+'" target="_blank" rel="noopener" title="'+esc(it.title)+' · '+p.name+' '+esc(wdName)+' '+esc(it.time||"")+'">'
+  const vkey=vipCardKey(it);
+  return '<div class="dp-card vip-card" role="button" tabindex="0" data-vip-open="1" data-vip-key="'+esc(vkey)+'" data-vip-title="'+esc(it.title)+'" title="'+esc(it.title)+' · '+p.name+' '+esc(wdName)+' '+esc(it.time||"")+'（点击查看简介）">'
     +'<div class="dp-poster vip-poster" style="background:linear-gradient(155deg,'+p.color+' 0%,#141826 78%)">'
     +img
     +'<span class="vip-ph">'+esc(String(it.title).slice(0,1))+'</span>'
@@ -1022,7 +1026,90 @@ function vipDayCardHtml(it){
     +'</div>'
     +'<div class="dp-name">'+esc(it.title)+'</div>'
     +'<div class="dp-sub"><span class="dp-ep" style="color:'+p.color+'">'+p.name+'</span>'+esc(tierLabel)+'</div>'
-    +'</a>';
+    +'</div>';
+}
+// 会员卡片唯一键：内置按剧名，手动按 id
+function vipCardKey(it){
+  return it._builtin?("b:"+String(it.title||"")):("m:"+(it.id||it.title||""));
+}
+function vipBgmIdFromCover(cover){
+  if(!cover)return "";
+  const m=String(cover).match(/lain\.bgm\.tv\/pic\/cover\/[a-z]+\/(?:[a-z0-9]+\/)+(\d+)_/);
+  return m?m[1]:"";
+}
+// 会员提前看卡片：站内弹窗展示简介（不跳转腾讯/优酷/爱奇艺/B站）
+function openVipModal(it){
+  if(!it)return;
+  const p=VIP_PLATFORMS[it.platform]||VIP_PLATFORMS.tencent;
+  const wdName=["周一","周二","周三","周四","周五","周六","周日"][Number(it.weekday)-1]||"";
+  const tierLabel=vipTierLabel(it);
+  const cover=it.cover||(vipCoverCache[it.title]||"");
+  const heroPh=cover?"":('<div class="ph" style="background:linear-gradient(135deg,'+p.color+',#141826)">'+esc(String(it.title).slice(0,1))+'</div>');
+  const chips=[
+    '<span class="chip" style="color:'+p.color+'">'+esc(p.name)+'</span>',
+    '<span class="chip">'+esc(tierLabel)+'</span>',
+    '<span class="chip">'+esc(wdName)+' '+esc(it.time||"")+'</span>'
+  ].join("");
+  $("#modalBox").innerHTML=
+    '<div class="modal-hero">'+heroPh+
+      (cover?'<img src="'+esc(cover)+'" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(2px) brightness(.55)" onerror="this.style.display=\'none\'">':"")+
+      '<button class="modal-close" id="modalClose">✕</button>'+
+      '<div class="hero-info"><h3>'+esc(it.title)+'</h3><div class="meta">'+chips+'</div></div></div>'+
+    '<div class="modal-body">'+
+      '<div class="vip-modal-meta"><span class="vip-modal-note">'+esc(it.note||tierLabel)+'</span></div>'+
+      '<p class="overview" id="vipOverview"><span style="color:var(--mut)">简介加载中…</span></p>'+
+      (it.source?'<div class="vip-modal-source">信息来源：'+esc(it.source)+'</div>':"")+
+    '</div>';
+  $("#modalMask").classList.add("show");
+  $("#modalClose").onclick=closeModal;
+  loadVipSummary(it,$("#vipOverview"));
+  if(!cover){
+    resolveVipCover(it.title).then(u=>{
+      if(u&&$("#modalMask").classList.contains("show")){
+        const hero=$("#modalBox .modal-hero");
+        if(hero&&!hero.querySelector("img")){
+          const im=document.createElement("img");
+          im.src=u;im.style.cssText="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(2px) brightness(.55)";
+          im.onerror=function(){this.style.display="none";};
+          hero.insertBefore(im,hero.firstChild);
+        }
+      }
+    }).catch(()=>{});
+  }
+}
+// 会员剧简介：优先用封面里的 Bangumi subject id，否则搜索匹配；失败用抢先规则兜底
+async function loadVipSummary(it,ovEl){
+  if(!ovEl)return;
+  let bid=vipBgmIdFromCover(it.cover);
+  try{
+    if(!bid){
+      const r=await fetch("https://api.bgm.tv/search/subject/"+encodeURIComponent(it.title)+"?type=2&responseGroup=small",{headers:{"Accept":"application/json"}});
+      if(r.ok){
+        const j=await r.json();const list=j.list||j.results||[];
+        let best=null,bestScore=0;
+        list.forEach(x=>{
+          const names=[x.name_cn,x.name].filter(Boolean);
+          names.forEach(nm=>{
+            if(!vipTitleMatch(it.title,nm))return;
+            const a=vipNormTitle(it.title),b=vipNormTitle(nm);
+            const sc=a===b?100:Math.min(a.length,b.length)/Math.max(a.length,b.length);
+            if(sc>bestScore){bestScore=sc;best=x;}
+          });
+        });
+        if(best)bid=String(best.id);
+      }
+    }
+    if(bid){
+      const r=await fetch("https://api.bgm.tv/v0/subjects/"+encodeURIComponent(bid),{headers:{"Accept":"application/json"}});
+      if(r.ok){
+        const d=await r.json();const summary=(d.summary||"").trim();
+        if(summary){ovEl.textContent=summary;return;}
+      }
+    }
+    ovEl.innerHTML='<span style="color:var(--mut)">暂无官方简介。'+esc(it.note||"")+'</span>';
+  }catch(e){
+    ovEl.innerHTML='<span style="color:var(--mut)">简介暂时加载失败。'+esc(it.note||"")+'</span>';
+  }
 }
 // 封面失败后的同域尺寸/协议备用地址
 function vipCoverFallbacks(url){
@@ -1613,6 +1700,11 @@ function renderDayDetail(){
   box.innerHTML=html;
   $$("#dayDetail [data-show]").forEach(el=>el.addEventListener("click",()=>openShow(el.dataset.show)));
   $$("#dayDetail [data-follow]").forEach(el=>el.addEventListener("click",ev=>{ev.stopPropagation();toggleFollow(el.dataset.follow);}));
+  $$("#dayDetail [data-vip-open]").forEach(el=>{
+    const openVip=()=>{const it=vipItems.find(x=>vipCardKey(x)===el.dataset.vipKey);if(it)openVipModal(it);};
+    el.addEventListener("click",openVip);
+    el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openVip();}});
+  });
   hydrateVipCovers(box);
 }
 function coverHtml(s){
