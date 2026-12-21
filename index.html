@@ -594,7 +594,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261222-v21";
+const APP_VERSION="20261222-v22";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -1880,7 +1880,10 @@ function getCalendarHiddenExtra(){
 }
 function isCalendarHidden(it){
   if(!it)return false;
-  const nt=normHiddenTitle(it.title);
+  // 各源标题字段不一：通用 title，Bangumi 用 name_cn/name，蜜柑/事件用 title/orig
+  const rawTitle=it.title||it.name_cn||it.name||it.orig||"";
+  const nt=normHiddenTitle(rawTitle);
+  const normId=String(it.id==null?"":it.id).replace(/^(bgm|mikan|tmdb|vip)-/,"");
   if(nt){
     if(CALENDAR_HIDDEN_BUILTIN.some(k=>normHiddenTitle(k)===nt))return true;
     const extra=getCalendarHiddenExtra();
@@ -1889,11 +1892,30 @@ function isCalendarHidden(it){
       if(typeof h==="string"){if(normHiddenTitle(h)===nt)return true;}
       else{
         if(h.title&&normHiddenTitle(h.title)===nt)return true;
-        if(h.id&&h.id===it.id)return true;
+        if(h.id&&(h.id===it.id||String(h.id).replace(/^(bgm|mikan|tmdb|vip)-/,"")===normId))return true;
       }
     }
   }
   return false;
+}
+// 渲染后 DOM 兜底：按卡片显示名再过滤一次（兼容各源字段差异/未来新增源），并修正主网格计数
+function applyCalendarHiddenDom(box){
+  if(!box)return;
+  let removed=0;
+  box.querySelectorAll(".dp-card").forEach(card=>{
+    const nameEl=card.querySelector(".dp-name");
+    const txt=(nameEl&&nameEl.textContent||"").trim()||(card.innerText||"").trim();
+    const id=card.getAttribute("data-show")||card.getAttribute("data-vip-key")||"";
+    if(isCalendarHidden({title:txt,id:id})){card.remove();removed++;}
+  });
+  if(removed){
+    const head=box.querySelector(".dp-head .dp-count");
+    const mainGrid=box.querySelector(".dp-grid");
+    if(head&&mainGrid){
+      const n=mainGrid.querySelectorAll(".dp-card").length;
+      head.textContent=n?n+" 部":"暂无更新";
+    }
+  }
 }
 function renderDayDetail(){
   const box=$("#dayDetail");if(!box)return;
@@ -1931,6 +1953,7 @@ function renderDayDetail(){
     }
   }
   box.innerHTML=html;
+  applyCalendarHiddenDom(box);
   $$("#dayDetail [data-show]").forEach(el=>el.addEventListener("click",()=>openShow(el.dataset.show)));
   $$("#dayDetail [data-follow]").forEach(el=>el.addEventListener("click",ev=>{ev.stopPropagation();toggleFollow(el.dataset.follow);}));
   $$("#dayDetail [data-vip-open]").forEach(el=>{
