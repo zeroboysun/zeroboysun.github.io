@@ -56,7 +56,14 @@ header.top{position:sticky;top:0;z-index:50;background:rgba(13,16,23,.86);backdr
 .btn:hover{border-color:var(--pri);transform:translateY(-1px)}
 .btn.primary{background:linear-gradient(135deg,var(--pri),var(--pri2));border-color:transparent;color:#fff;box-shadow:0 6px 18px rgba(255,94,126,.32)}
 .btn.ghost{background:transparent}
-#scrapeAnimeBtn:disabled{opacity:.65;cursor:wait}
+#scrapeAnimeBtn{position:relative;overflow:hidden;gap:7px;padding:7px 15px;border-radius:999px;font-size:12.5px;font-weight:800;letter-spacing:.4px;color:#ffd7e0;background:linear-gradient(135deg,rgba(255,94,126,.18),rgba(255,154,60,.13));border:1px solid rgba(255,94,126,.42);box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 4px 14px rgba(255,94,126,.14);white-space:nowrap;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease,color .18s ease,background .18s ease}
+#scrapeAnimeBtn .scrape-ico{width:15px;height:15px;flex:0 0 auto;filter:drop-shadow(0 0 5px rgba(255,154,60,.6));transition:transform .32s cubic-bezier(.34,1.56,.64,1)}
+#scrapeAnimeBtn:hover{color:#fff;border-color:rgba(255,154,60,.75);background:linear-gradient(135deg,rgba(255,94,126,.28),rgba(255,154,60,.22));box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 8px 22px rgba(255,94,126,.3);transform:translateY(-1px)}
+#scrapeAnimeBtn:hover .scrape-ico{transform:rotate(14deg) scale(1.14)}
+#scrapeAnimeBtn:active{transform:translateY(0) scale(.97)}
+#scrapeAnimeBtn:disabled{opacity:.78;cursor:wait;transform:none;box-shadow:none}
+#scrapeAnimeBtn:disabled .scrape-ico{animation:scrapeSpin 1.05s linear infinite}
+@keyframes scrapeSpin{to{transform:rotate(360deg)}}
 .btn.sm{padding:6px 11px;font-size:12.5px;border-radius:8px}
 .btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
 .chip{font-size:11.5px;padding:3px 9px;border-radius:999px;background:var(--card2);border:1px solid var(--line);color:var(--sub);white-space:nowrap}
@@ -381,7 +388,7 @@ footer.foot a{color:var(--sub)}
           <div class="title" id="calTitle">—</div>
           <button class="btn sm ghost" id="nextBtn">下一页 ›</button>
           <div class="spacer">
-            <button class="btn sm ghost" id="scrapeAnimeBtn" title="用 TMDB 批量刮削日历动漫的封面与简介（条目含 IMDb 编号），结果保存在本浏览器">🖼 刮削动漫</button>
+            <button class="btn sm scrape-btn" id="scrapeAnimeBtn" title="用 TMDB 批量刮削日历动漫的封面与简介（条目含 IMDb 编号），结果保存在本浏览器"><svg class="scrape-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.8 4.4 4.4 1.8-4.4 1.8L12 16l-1.8-4.5-4.4-1.8 4.4-1.8z"/><path d="M18.5 14.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg><span class="scrape-label">刮削动漫</span></button>
             <button class="btn sm primary" id="calTodayBtn">今天</button>
           </div>
         </div>
@@ -584,7 +591,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261221-v15";
+const APP_VERSION="20261221-v16";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -2320,9 +2327,9 @@ async function scrapeAllAnime(force){
   const todo=force?targets:targets.filter(t=>!getAnimeScrape(t.key));
   if(!todo.length){toast("日历动漫已全部刮削过；如需重刮可在控制台调用 scrapeAllAnime(true)","ok");return;}
   state.scraping=true;
-  const btn=$("#scrapeAnimeBtn");const oldLabel=btn?btn.textContent:"";
+  const btn=$("#scrapeAnimeBtn");const oldHTML=btn?btn.innerHTML:"";
   let done=0,ok=0,miss=0,err=0;
-  const setBtn=(txt,dis)=>{if(btn){btn.disabled=!!dis;btn.textContent=txt;}};
+  const setBtn=(txt,dis)=>{if(!btn)return;btn.disabled=!!dis;const lab=btn.querySelector(".scrape-label");if(lab){lab.textContent=txt;}else{btn.textContent=txt;}};
   setBtn("刮削中 0/"+todo.length,true);
   const CONC=3;let idx=0;
   const worker=async()=>{
@@ -2341,7 +2348,7 @@ async function scrapeAllAnime(force){
   await Promise.all(Array.from({length:CONC},worker));
   save("zc_anime_scrape",state.animeScrape);
   state.scraping=false;
-  setBtn(oldLabel,false);
+  if(btn){btn.disabled=false;btn.innerHTML=oldHTML;}
   renderCalendar();
   toast("刮削完成：成功 "+ok+" 部，未匹配 "+miss+" 部"+(err?("，失败 "+err):""),"ok");
 }
