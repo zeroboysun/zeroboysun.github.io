@@ -187,6 +187,10 @@ header.top{position:sticky;top:0;z-index:50;background:rgba(13,16,23,.86);backdr
 .vip-modal-meta{margin-bottom:14px}
 .vip-modal-note{display:block;font-size:13px;line-height:1.65;color:var(--sub);background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
 .vip-modal-source{margin-top:14px;font-size:12px;color:var(--mut)}
+.vip-modal-eps{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.vip-ep-chip{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;color:var(--txt);background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:999px;padding:6px 12px;white-space:nowrap}
+.vip-ep-chip b{color:var(--pri);font-size:13.5px}
+.vip-ep-chip .vip-ep-label{color:var(--sub);font-weight:600}
 .vip-poster{display:flex;flex-direction:column;justify-content:space-between;padding:10px;gap:6px}
 .vip-poster::after{background:linear-gradient(180deg,rgba(0,0,0,.12) 0%,rgba(0,0,0,.05) 40%,rgba(0,0,0,.55) 100%)}
 .vip-top{display:flex;align-items:center;justify-content:space-between;gap:6px;position:relative;z-index:2}
@@ -512,7 +516,7 @@ footer.foot a{color:var(--sub)}
       </div>
       <div class="panel">
         <h3><span class="dot"></span>国漫会员提前看 · 腾讯 / 优酷 / 爱奇艺</h3>
-        <p class="hint" style="margin:0 0 12px">内置腾讯 / 优酷 / 爱奇艺 / 哔哩哔哩热门国漫的<b>会员提前看（SVIP / 大会员抢先）</b>周更时间（来源平台频道页与官方追番日历，平台可能调整，以播放页为准）；日历只显示「抢先」时间，普通 VIP 正片时间写在卡片备注里。可手动添加你追的剧，按星期在日历当天显示封面卡片，点击跳转平台搜索。数据仅存本浏览器。</p>
+        <p class="hint" style="margin:0 0 12px">内置腾讯 / 优酷 / 爱奇艺 / 哔哩哔哩热门国漫的<b>会员提前看（SVIP / 大会员抢先）</b>周更时间（来源平台频道页与官方追番日历，平台可能调整，以播放页为准）；日历只显示「抢先」时间，普通 VIP 正片时间写在卡片备注里。可手动添加你追的剧，按星期在日历当天显示封面卡片，点击封面在站内弹窗查看简介与更新集数。数据仅存本浏览器。</p>
         <div class="field">
           <label>剧名</label>
           <input type="text" id="vipTitle" placeholder="例如：仙逆 / 沧元图 / 师兄啊师兄">
@@ -538,6 +542,10 @@ footer.foot a{color:var(--sub)}
         <div class="field">
           <label>备注（可选）</label>
           <input type="text" id="vipNote" placeholder="例如：SVIP 抢先 1 天 / 会员抢先看 2 集">
+        </div>
+        <div class="field" style="display:flex;gap:10px;flex-wrap:wrap">
+          <input type="number" id="vipCurEp" min="0" inputmode="numeric" placeholder="当前更新集数（可选，如 172）" style="flex:1;min-width:170px">
+          <input type="number" id="vipTotalEp" min="0" inputmode="numeric" placeholder="总集数（可选，连载中可留空）" style="flex:1;min-width:170px">
         </div>
         <button class="btn primary" id="addVipBtn">添加排期</button>
         <div class="vip-list" id="vipList"></div>
@@ -576,7 +584,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261221-v14";
+const APP_VERSION="20261221-v15";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -951,19 +959,19 @@ const VIP_PLATFORMS={
 // 只收录「提前看 / 抢先」条目；普通 VIP 正片时间写进 note，不单独占卡
 const BUILTIN_VIP_SCHEDULE=[
   // 腾讯视频 SVIP 抢先（VIP 正片时间见 note）
-  {title:"仙逆",platform:"tencent",tier:"SVIP",weekday:7,time:"18:00",tag:"SVIP 抢先",note:"SVIP 抢先 1 天 · VIP 周一 10:00 正片",cover:"https://lain.bgm.tv/pic/cover/l/4c/12/345802_d9vBf.jpg",source:"腾讯视频频道页 2026-12",overview:"改编自耳根同名小说《仙逆》，讲述了乡村平凡少年王林以心中之感动，逆仙而修，求的不仅是长生，更多的是摆脱那背后的蝼蚁之身。他坚信道在人为，以平庸的资质踏入修真仙途，历经坎坷风雨，凭着其聪睿的心智，一步一步走向巅峰，凭一己之力，扬名修真界。"},
-  {title:"遮天",platform:"tencent",tier:"SVIP",weekday:2,time:"18:00",tag:"SVIP 抢先",note:"SVIP 抢先解锁 · VIP 周三 10:00 正片",cover:"https://lain.bgm.tv/pic/cover/l/3f/59/345768_SNN2b.jpg",source:"遮天动画官微 2026-12",overview:"本作动画改编自起点白金作者辰东遮天三部曲的第一部——遮天。冰冷与黑暗并存的宇宙深处，九具庞大的龙尸拉着一口青铜古棺，亘古长存。这是太空探测器在枯寂的宇宙中捕捉到的一幅极其震撼的画面。九龙拉棺，究竟是回到了上古，还是来到了星空的彼岸？一个浩大的仙侠世界，光怪陆离，神秘无尽。热血似火山沸腾，激情若瀚海汹涌，欲望如深渊无止境……登天路，踏歌行，弹指遮天。"},
-  {title:"武动乾坤 第7季",platform:"tencent",tier:"SVIP",weekday:6,time:"18:00",tag:"SVIP 抢先",note:"SVIP 周六抢先 · VIP 周日 10:00 正片",cover:"https://lain.bgm.tv/pic/cover/l/b8/bd/576733_Dgzds.jpg",source:"武动乾坤官微 2026-12",overview:"修炼一途，乃窃阴阳，夺造化，转涅槃，握生死，掌轮回。武之极，破苍穹，动乾坤！一个浩瀚的仙侠世界，光怪陆离，神秘无尽。热血似火山沸腾，激情若瀚海汹涌，欲望如深渊无止境。"},
+  {title:"仙逆",platform:"tencent",tier:"SVIP",weekday:7,time:"18:00",tag:"SVIP 抢先",note:"SVIP 抢先 1 天 · VIP 周一 10:00 正片",cover:"https://lain.bgm.tv/pic/cover/l/4c/12/345802_d9vBf.jpg",source:"腾讯视频频道页 2026-12",tmdbId:223911,curEp:172,totalEp:200,overview:"改编自耳根同名小说《仙逆》，讲述了乡村平凡少年王林以心中之感动，逆仙而修，求的不仅是长生，更多的是摆脱那背后的蝼蚁之身。他坚信道在人为，以平庸的资质踏入修真仙途，历经坎坷风雨，凭着其聪睿的心智，一步一步走向巅峰，凭一己之力，扬名修真界。"},
+  {title:"遮天",platform:"tencent",tier:"SVIP",weekday:2,time:"18:00",tag:"SVIP 抢先",note:"SVIP 抢先解锁 · VIP 周三 10:00 正片",cover:"https://lain.bgm.tv/pic/cover/l/3f/59/345768_SNN2b.jpg",source:"遮天动画官微 2026-12",tmdbId:224839,curEp:194,totalEp:208,overview:"本作动画改编自起点白金作者辰东遮天三部曲的第一部——遮天。冰冷与黑暗并存的宇宙深处，九具庞大的龙尸拉着一口青铜古棺，亘古长存。这是太空探测器在枯寂的宇宙中捕捉到的一幅极其震撼的画面。九龙拉棺，究竟是回到了上古，还是来到了星空的彼岸？一个浩大的仙侠世界，光怪陆离，神秘无尽。热血似火山沸腾，激情若瀚海汹涌，欲望如深渊无止境……登天路，踏歌行，弹指遮天。"},
+  {title:"武动乾坤 第7季",platform:"tencent",tier:"SVIP",weekday:6,time:"18:00",tag:"SVIP 抢先",note:"SVIP 周六抢先 · VIP 周日 10:00 正片",cover:"https://lain.bgm.tv/pic/cover/l/b8/bd/576733_Dgzds.jpg",source:"武动乾坤官微 2026-12",tmdbId:87007,season:7,curEp:6,totalEp:24,overview:"修炼一途，乃窃阴阳，夺造化，转涅槃，握生死，掌轮回。武之极，破苍穹，动乾坤！一个浩瀚的仙侠世界，光怪陆离，神秘无尽。热血似火山沸腾，激情若瀚海汹涌，欲望如深渊无止境。"},
   // 优酷 SVIP 抢先
-  {title:"沧元图",platform:"youku",tier:"SVIP",weekday:5,time:"10:00",tag:"SVIP 抢先",note:"SVIP 周五抢先 · 次日周六 VIP 可看",cover:"https://lain.bgm.tv/pic/cover/l/a2/4a/575244_8OmeD.jpg",source:"沧元图官微 2026-12",overview:"沧元界妖邪作乱，人族饱受摧残，主角孟川自小立下为母复仇的誓言，以镜湖道院为起点，凭借坚毅无畏的心志与利落果决的刀法身手，惩处奸恶，溃灭妖族，登顶四大道院，名满东宁府，拜上元初山，成就一代神魔。"},
-  {title:"师兄啊师兄",platform:"youku",tier:"SVIP",weekday:3,time:"10:00",tag:"SVIP 抢先",note:"SVIP 周三抢先看",cover:"https://lain.bgm.tv/pic/cover/l/5a/af/497026_mpXsx.jpg",source:"玄机科技 2026-10",overview:"身患绝症的年轻人李长寿，意外重生在封神大战之前的上古时代，成了一个炼气士。为了修得长生不老且能在残酷的洪荒安身立命，他低调行事，凡事谋而后动，从不轻易步入危险之中，藏底牌，修遁术，炼丹毒，直到有一天，他的师傅突然给他收了个师妹回来，本想低调修行的李长寿被卷入了一场场冒险。不动稳如老狗，一动石破天惊，动后悄声走人，在打败邪恶敌人的同时，结交志同道合的朋友，实现自己的人生价值。"},
+  {title:"沧元图",platform:"youku",tier:"SVIP",weekday:5,time:"10:00",tag:"SVIP 抢先",note:"SVIP 周五抢先 · 次日周六 VIP 可看",cover:"https://lain.bgm.tv/pic/cover/l/a2/4a/575244_8OmeD.jpg",source:"沧元图官微 2026-12",tmdbId:229192,curEp:108,totalEp:121,overview:"沧元界妖邪作乱，人族饱受摧残，主角孟川自小立下为母复仇的誓言，以镜湖道院为起点，凭借坚毅无畏的心志与利落果决的刀法身手，惩处奸恶，溃灭妖族，登顶四大道院，名满东宁府，拜上元初山，成就一代神魔。"},
+  {title:"师兄啊师兄",platform:"youku",tier:"SVIP",weekday:3,time:"10:00",tag:"SVIP 抢先",note:"SVIP 周三抢先看",cover:"https://lain.bgm.tv/pic/cover/l/5a/af/497026_mpXsx.jpg",source:"玄机科技 2026-10",tmdbId:218642,curEp:169,totalEp:169,overview:"身患绝症的年轻人李长寿，意外重生在封神大战之前的上古时代，成了一个炼气士。为了修得长生不老且能在残酷的洪荒安身立命，他低调行事，凡事谋而后动，从不轻易步入危险之中，藏底牌，修遁术，炼丹毒，直到有一天，他的师傅突然给他收了个师妹回来，本想低调修行的李长寿被卷入了一场场冒险。不动稳如老狗，一动石破天惊，动后悄声走人，在打败邪恶敌人的同时，结交志同道合的朋友，实现自己的人生价值。"},
   // 爱奇艺 会员抢先
-  {title:"李熊猫",platform:"iqiyi",tier:"VIP",weekday:3,time:"09:00",tag:"会员抢先看",note:"会员抢先看 2 集",cover:"https://pic1.iqiyipic.com/image/20260814/87/b1/a_100790293_m_601_m5_480_640.jpg",source:"爱奇艺动漫页 2026-12",overview:"改编自文舟创作的小说，讲述被妖族养大的人族少年李熊猫奉师命走出黑白山，去杀三个覆灭妖族的仇人，并在追查真相的过程中，逐步揭开人妖之争、王朝秘辛与自身命运之谜的故事。"},
+  {title:"李熊猫",platform:"iqiyi",tier:"VIP",weekday:3,time:"09:00",tag:"会员抢先看",note:"会员抢先看 2 集",cover:"https://pic1.iqiyipic.com/image/20260814/87/b1/a_100790293_m_601_m5_480_640.jpg",source:"爱奇艺动漫页 2026-12",tmdbId:329026,curEp:18,totalEp:18,overview:"改编自文舟创作的小说，讲述被妖族养大的人族少年李熊猫奉师命走出黑白山，去杀三个覆灭妖族的仇人，并在追查真相的过程中，逐步揭开人妖之争、王朝秘辛与自身命运之谜的故事。"},
   // 哔哩哔哩 大会员抢先（B站独家国创；具体抢先权益以 B站播放页为准）
-  {title:"牧神记",platform:"bilibili",tier:"SVIP",weekday:7,time:"11:00",tag:"大会员抢先",note:"B站独家 · 大会员抢先以播放页为准",cover:"https://lain.bgm.tv/pic/cover/l/a8/a9/456159_423P3.jpg",source:"哔哩哔哩国创 2026-12",overview:"主角秦牧，幼时被一女尸托举至涌江边并被司婆婆捡到，村长根据玉佩上的字为其取名为“秦牧”。被一只母牛哺乳长大，是天生凡体，但被村长骗为霸体，修炼霸体三丹功。后走出大墟闯荡，进入京城，拜入太学院。历经考验成为天魔教教主，并被延康国封为第一任太学博士。秦牧在延康国叛乱之战中引来魔神，掀起浩荡风云，后随武可汗入楼兰黄金宫，一个人打遍圣宫无敌手，麻翻无数大巫，盗走无数珍宝。后返回延康，助国师平叛、入京城斩杀太子、造射日神炮。秦牧得人皇传承成为新一代人皇。机缘巧合下遇到了亲生父亲，揭开了自己的身世，借助道门小玉京等人的帮助，开启了道法神通改革的大世。一步步逐渐成长，作为延康变法三杰之一，为芸芸众生而战。"},
-  {title:"凡人修仙传 第五季",platform:"bilibili",tier:"SVIP",weekday:6,time:"11:00",tag:"大会员抢先",note:"B站独家 · 大会员抢先以播放页为准",cover:"https://lain.bgm.tv/pic/cover/l/ac/c9/607915_RBL8u.jpg",source:"哔哩哔哩国创 2026-12",overview:"看机智的凡人小子韩立如何稳健发展、步步为营，战魔道、夺至宝、驰骋星海、快意恩仇，成为纵横三界的强者。他日仙界重相逢，一声道友尽沧桑。"},
-  {title:"镇魂街 第五季",platform:"bilibili",tier:"SVIP",weekday:5,time:"11:00",tag:"大会员抢先",note:"B站独家 · 大会员抢先以播放页为准",cover:"https://lain.bgm.tv/pic/cover/l/15/95/516076_X181q.jpg",source:"镇魂街官微 2026-12",overview:"普通的应届大学毕业生夏铃在求职之际，收到了一条奇怪的面试通知，因此误入罗刹街并遭到了危险，幸而被镇魂将曹焱兵搭救。然而接触中，曹焱兵却发现夏铃并非看起来那样普通，因为她的身体里也存在着灵力，并且寄宿着一位神秘的守护灵。与此同时，夏铃开始遭到不明身份刺客的追杀，曹焱兵亦被卷入其中，二人的命运从此开始了交集，而在这一切的背后，似乎还隐藏着某些更加危险的秘密……"},
-  {title:"第一序列 第二季",platform:"bilibili",tier:"SVIP",weekday:4,time:"11:00",tag:"大会员抢先",note:"12月17日开播 · 大会员抢先以播放页为准",cover:"https://lain.bgm.tv/pic/cover/l/a5/4a/461585_C8yxC.jpg",source:"哔哩哔哩国创 2026-12",overview:"因经历过核冬天，在这里人类不再是世界的主宰，物种变异、生存资源稀缺，面对无法预测的未来和环境，危机迭出。人类为了保护自己建造了一座座壁垒，但也有很多人没有进入壁垒生活，在荒野打猎为生。主人公任小粟和弟弟颜六元就是其中之一。并无血缘关系但却相依为命的兄弟二人凭借着他们顽强的意志力不断成长，并在偶然的机会下觉醒了超能力。任小粟为生计和保护家人，离开自己生活的集镇前往境山，一路遭遇狼群、人面虫、变异生物的袭击，觉醒超能力，任小粟能否在危机中逃生..."}
+  {title:"牧神记",platform:"bilibili",tier:"SVIP",weekday:7,time:"11:00",tag:"大会员抢先",note:"B站独家 · 大会员抢先以播放页为准",cover:"https://lain.bgm.tv/pic/cover/l/a8/a9/456159_423P3.jpg",source:"哔哩哔哩国创 2026-12",tmdbId:236534,curEp:114,totalEp:125,overview:"主角秦牧，幼时被一女尸托举至涌江边并被司婆婆捡到，村长根据玉佩上的字为其取名为“秦牧”。被一只母牛哺乳长大，是天生凡体，但被村长骗为霸体，修炼霸体三丹功。后走出大墟闯荡，进入京城，拜入太学院。历经考验成为天魔教教主，并被延康国封为第一任太学博士。秦牧在延康国叛乱之战中引来魔神，掀起浩荡风云，后随武可汗入楼兰黄金宫，一个人打遍圣宫无敌手，麻翻无数大巫，盗走无数珍宝。后返回延康，助国师平叛、入京城斩杀太子、造射日神炮。秦牧得人皇传承成为新一代人皇。机缘巧合下遇到了亲生父亲，揭开了自己的身世，借助道门小玉京等人的帮助，开启了道法神通改革的大世。一步步逐渐成长，作为延康变法三杰之一，为芸芸众生而战。"},
+  {title:"凡人修仙传 第五季",platform:"bilibili",tier:"SVIP",weekday:6,time:"11:00",tag:"大会员抢先",note:"B站独家 · 大会员抢先以播放页为准",cover:"https://lain.bgm.tv/pic/cover/l/ac/c9/607915_RBL8u.jpg",source:"哔哩哔哩国创 2026-12",tmdbId:106449,curEp:205,totalEp:211,overview:"看机智的凡人小子韩立如何稳健发展、步步为营，战魔道、夺至宝、驰骋星海、快意恩仇，成为纵横三界的强者。他日仙界重相逢，一声道友尽沧桑。"},
+  {title:"镇魂街 第五季",platform:"bilibili",tier:"SVIP",weekday:5,time:"11:00",tag:"大会员抢先",note:"B站独家 · 大会员抢先以播放页为准",cover:"https://lain.bgm.tv/pic/cover/l/15/95/516076_X181q.jpg",source:"镇魂街官微 2026-12",tmdbId:70923,season:5,curEp:3,totalEp:30,overview:"普通的应届大学毕业生夏铃在求职之际，收到了一条奇怪的面试通知，因此误入罗刹街并遭到了危险，幸而被镇魂将曹焱兵搭救。然而接触中，曹焱兵却发现夏铃并非看起来那样普通，因为她的身体里也存在着灵力，并且寄宿着一位神秘的守护灵。与此同时，夏铃开始遭到不明身份刺客的追杀，曹焱兵亦被卷入其中，二人的命运从此开始了交集，而在这一切的背后，似乎还隐藏着某些更加危险的秘密……"},
+  {title:"第一序列 第二季",platform:"bilibili",tier:"SVIP",weekday:4,time:"11:00",tag:"大会员抢先",note:"12月17日开播 · 大会员抢先以播放页为准",cover:"https://lain.bgm.tv/pic/cover/l/a5/4a/461585_C8yxC.jpg",source:"哔哩哔哩国创 2026-12",tmdbId:230246,season:2,curEp:2,totalEp:26,overview:"因经历过核冬天，在这里人类不再是世界的主宰，物种变异、生存资源稀缺，面对无法预测的未来和环境，危机迭出。人类为了保护自己建造了一座座壁垒，但也有很多人没有进入壁垒生活，在荒野打猎为生。主人公任小粟和弟弟颜六元就是其中之一。并无血缘关系但却相依为命的兄弟二人凭借着他们顽强的意志力不断成长，并在偶然的机会下觉醒了超能力。任小粟为生计和保护家人，离开自己生活的集镇前往境山，一路遭遇狼群、人面虫、变异生物的袭击，觉醒超能力，任小粟能否在危机中逃生..."}
 ];
 function vipWeekday(date){return (date.getDay()+6)%7+1;} // 周一=1 … 周日=7
 function vipItemsForDate(date){
@@ -1050,6 +1058,7 @@ function openVipModal(it){
     '<span class="chip">'+esc(tierLabel)+'</span>',
     '<span class="chip">'+esc(wdName)+' '+esc(it.time||"")+'</span>'
   ].join("");
+  const epHtml=vipEpProgressHtml(it);
   $("#modalBox").innerHTML=
     '<div class="modal-hero">'+heroPh+
       (cover?'<img src="'+esc(cover)+'" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(2px) brightness(.55)" onerror="this.style.display=\'none\'">':"")+
@@ -1057,12 +1066,14 @@ function openVipModal(it){
       '<div class="hero-info"><h3>'+esc(it.title)+'</h3><div class="meta">'+chips+'</div></div></div>'+
     '<div class="modal-body">'+
       '<div class="vip-modal-meta"><span class="vip-modal-note">'+esc(it.note||tierLabel)+'</span></div>'+
+      (epHtml?'<div class="vip-modal-eps" id="vipEpProgress">'+epHtml+'</div>':"")+
       '<p class="overview" id="vipOverview">'+(it.overview?esc(it.overview):'<span style="color:var(--mut)">简介加载中…</span>')+'</p>'+
       (it.source?'<div class="vip-modal-source">信息来源：'+esc(it.source)+'</div>':"")+
     '</div>';
   $("#modalMask").classList.add("show");
   $("#modalClose").onclick=closeModal;
   loadVipSummary(it,$("#vipOverview"));
+  refreshVipEpisodes(it,$("#vipEpProgress"));
   if(!cover){
     resolveVipCover(it.title).then(u=>{
       if(u&&$("#modalMask").classList.contains("show")){
@@ -1087,6 +1098,50 @@ function vipFetchTimeout(url,ms,headers){
       e=>{clearTimeout(timer);reject(e);}
     );
   });
+}
+// 会员卡弹窗“当前更新集数 / 总集数”chips；ov 为 TMDB 异步刷新值（可选）
+function vipEpProgressHtml(it,ov){
+  ov=ov||{};
+  const cur=Number(ov.curEp||it.curEp||0);
+  const total=Number(ov.totalEp||it.totalEp||0);
+  const season=Number(ov.season||it.season||0);
+  if(!cur&&!total)return "";
+  let h="";
+  if(cur){
+    const label=season?("第"+season+"季 更新至"):"更新至";
+    h+='<span class="vip-ep-chip"><span class="vip-ep-label">'+label+'</span><b>'+cur+'</b> 集</span>';
+  }
+  if(total){
+    const label=season?"本季共":"共";
+    h+='<span class="vip-ep-chip"><span class="vip-ep-label">'+label+'</span><b>'+total+'</b> 集</span>';
+  }
+  return h;
+}
+// 弹窗打开后用 TMDB 实时刷新集数（需设置页 Key；失败保留内置/手动值）
+async function refreshVipEpisodes(it,epEl){
+  if(!epEl||!it.tmdbId)return;
+  const key=(state.settings&&state.settings.tmdbKey)||"";
+  if(!key)return;
+  try{
+    const r=await vipFetchTimeout("https://api.tmdb.org/3/tv/"+encodeURIComponent(it.tmdbId)+"?api_key="+encodeURIComponent(key)+"&language=zh-CN",9000);
+    if(!r.ok)return;
+    const d=await r.json();
+    const le=d.last_episode_to_air||{};
+    const cur=le.episode_number||0;
+    // 仅多季剧（标题带第X季 / TMDB 多季）才显示季号与“本季共”，单季连续编号剧用通用文案
+    const multi=(d.number_of_seasons>1)||(Number(it.season)>0);
+    const season=multi?(le.season_number||Number(it.season)||0):0;
+    let total=d.number_of_episodes||0;
+    if(season&&d.number_of_seasons>1){
+      try{
+        const rs=await vipFetchTimeout("https://api.tmdb.org/3/tv/"+encodeURIComponent(it.tmdbId)+"/season/"+season+"?api_key="+encodeURIComponent(key)+"&language=zh-CN",9000);
+        if(rs.ok){const sd=await rs.json();if(Array.isArray(sd.episodes)&&sd.episodes.length)total=sd.episodes.length;}
+      }catch(e){}
+    }
+    if(!$("#modalMask").classList.contains("show"))return;
+    const html=vipEpProgressHtml(it,{curEp:cur,totalEp:total,season:season});
+    if(html)epEl.innerHTML=html;
+  }catch(e){/* 保留内置/手动集数 */}
 }
 // 会员剧简介：Bangumi 优先（封面 id / 搜索匹配）→ TMDB 兜底 → 内置静态简介 → 抢先规则
 async function loadVipSummary(it,ovEl){
@@ -1233,7 +1288,7 @@ function renderVipList(){
     const wd=["周一","周二","周三","周四","周五","周六","周日"][Number(it.weekday)-1]||"";
     return '<div class="vip-item"><span class="vip-dot" style="background:'+p.color+'"></span>'
       +'<div class="vip-info"><div class="vip-title">'+esc(it.title)+'</div>'
-      +'<div class="vip-meta">'+p.name+' · '+esc(it.tier||"VIP")+' · '+wd+' '+esc(it.time||"")+(it.note?' · '+esc(it.note):"")+'</div></div>'
+      +'<div class="vip-meta">'+p.name+' · '+esc(it.tier||"VIP")+' · '+wd+' '+esc(it.time||"")+(it.curEp?' · 更新至'+it.curEp+'集':"")+(it.totalEp?' / 共'+it.totalEp+'集':"")+(it.note?' · '+esc(it.note):"")+'</div></div>'
       +'<button class="vip-del" data-vip-del="'+esc(it.id)+'">删除</button></div>';
   }).join("");
   $$("#vipList [data-vip-del]").forEach(b=>b.addEventListener("click",()=>{
@@ -1249,10 +1304,12 @@ function addVipSchedule(){
   const weekday=Number($("#vipWeekday").value);
   const time=($("#vipTime").value||"10:00").trim();
   const note=($("#vipNote").value||"").trim();
+  const curEp=Number($("#vipCurEp").value)||0;
+  const totalEp=Number($("#vipTotalEp").value)||0;
   state.vipSchedule=Array.isArray(state.vipSchedule)?state.vipSchedule:[];
-  state.vipSchedule.push({id:"vip-"+Date.now(),title,platform,tier,weekday,time,note});
+  state.vipSchedule.push({id:"vip-"+Date.now(),title,platform,tier,weekday,time,note,curEp,totalEp});
   save("zc_vip_schedule",state.vipSchedule);
-  $("#vipTitle").value="";$("#vipNote").value="";
+  $("#vipTitle").value="";$("#vipNote").value="";$("#vipCurEp").value="";$("#vipTotalEp").value="";
   renderVipList();renderCalendar();toast("已添加，日历对应星期会显示");
 }
 
