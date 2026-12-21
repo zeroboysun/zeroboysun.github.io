@@ -173,6 +173,14 @@ header.top{position:sticky;top:0;z-index:50;background:rgba(13,16,23,.86);backdr
 .dp-badge-tv.kr{background:linear-gradient(135deg,#f472b6,#8b5cf6)}
 .dp-badge-tv.us{background:linear-gradient(135deg,#3b82f6,#0ea5e9)}
 .dp-sub .tv-tag{display:inline-block;font-size:10px;font-weight:800;color:#7dd3fc;background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.35);border-radius:6px;padding:0 5px;margin-right:5px;vertical-align:1px}
+/* 本周真人剧聚合区块 */
+.tv-week-block{margin-top:24px;padding-top:17px;border-top:1px dashed var(--line)}
+.tv-week-head{display:flex;align-items:baseline;gap:10px;margin-bottom:15px;flex-wrap:wrap}
+.tv-week-head .tw-title{font-size:15.5px;font-weight:900;color:var(--txt);display:inline-flex;align-items:center;gap:8px}
+.tv-week-head .tw-title::before{content:"";width:8px;height:8px;border-radius:50%;background:linear-gradient(135deg,#ff5e7e,#ff9a3c);box-shadow:0 0 8px rgba(255,94,126,.7);flex:0 0 auto}
+.tv-week-head .tw-count{font-size:12px;color:var(--sub);font-weight:800}
+.tv-week-head .tw-hint{font-size:11.5px;color:var(--mut)}
+.tv-week-head .tw-more{margin-left:auto;font-size:12px;font-weight:800;color:var(--pri2);cursor:pointer;background:none;border:none;font-family:inherit;padding:2px 4px}
 /* 国漫会员提前看卡片 */
 .vip-card{text-decoration:none;color:inherit}
 .vip-poster{display:flex;flex-direction:column;justify-content:space-between;padding:10px;gap:6px}
@@ -564,7 +572,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261221-v11";
+const APP_VERSION="20261221-v12";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -622,7 +630,7 @@ const state={
   bgmCalendar:null, bgmLoaded:false, bgmLoading:false,
   mikanFeed:[], mikanCache:load("zc_mikan_cache",{}), mikanLoaded:false, mikanLoading:false, mikanFailAt:0,
   vipSchedule:load("zc_vip_schedule",[]),  // 用户手动添加的国漫会员排期 [{id,title,platform,tier,weekday,time,note}]
-  tvAutoCache:load("zc_tv_auto_cache_v5",{fetchedAt:0,items:[]}), // 大陆/韩/美电视剧自动更新源 {fetchedAt,items:[{id,tvRegion,airDate,epLabel,kind,...}]}
+  tvAutoCache:load("zc_tv_auto_cache_v6",{fetchedAt:0,items:[]}), // 大陆/韩/美电视剧自动更新源 {fetchedAt,items:[{id,tvRegion,airDate,epLabel,kind,...}]}
   tvLoading:false, tvFailAt:0,
   animeScrape:load("zc_anime_scrape",{}), // 动漫 TMDB 刮削缓存 {bgm-xx/mikan-xx/vip-xx:{tmdbId,imdbId,poster,overview,rating,ts,miss}}
   scraping:false
@@ -1331,6 +1339,24 @@ function tvItemsForDate(k){
   const items=(state.tvAutoCache&&Array.isArray(state.tvAutoCache.items))?state.tvAutoCache.items:[];
   return items.filter(it=>it.airDate===k);
 }
+// 选中日所在周的周一 ~ 周日
+function tvWeekRange(sel){
+  const mon=new Date(sel);mon.setHours(0,0,0,0);
+  mon.setDate(mon.getDate()-((mon.getDay()+6)%7));
+  return {start:mon,end:addDays(mon,6)};
+}
+// 本周真人剧：本周一~周日有真实更新日期的剧（按日期升序）+ 在播热播兜底（无日期，最多12部）；excludeIds 用于去掉当天主网格已展示的剧
+function tvWeekItems(sel,excludeIds){
+  const items=(state.tvAutoCache&&Array.isArray(state.tvAutoCache.items))?state.tvAutoCache.items:[];
+  const {start,end}=tvWeekRange(sel);
+  const sk=dkey(start),ek=dkey(end);
+  const ex=excludeIds||new Set();
+  const dated=items.filter(it=>it.airDate&&it.airDate>=sk&&it.airDate<=ek&&!ex.has(it.id))
+    .sort((a,b)=>a.airDate<b.airDate?-1:a.airDate>b.airDate?1:0);
+  const hot=items.filter(it=>!it.airDate&&it.kind==="hot"&&!ex.has(it.id))
+    .sort((a,b)=>(b.popularity||0)-(a.popularity||0)).slice(0,12);
+  return dated.concat(hot);
+}
 function tvRegionMeta(r){
   if(r==="大陆剧")return{cls:"cn",label:"大陆剧"};
   if(r==="韩剧")return{cls:"kr",label:"韩剧"};
@@ -1342,15 +1368,27 @@ function tvDayCardHtml(it){
     ?'<img src="'+it.poster+'" loading="lazy" onerror="this.style.display=\'none\'">'
     :'<span class="dp-ph" style="background:'+(it.color||gradientFor(it.title))+'">'+esc((it.title||"剧").slice(0,1))+'</span>';
   const ep=it.epLabel?'<span class="dp-ep">'+esc(it.epLabel)+'</span>':"";
-  const kind=it.kind==="last"?"最近更新":"更新";
+  const dateTxt=it.airDate?String(it.airDate).replace(/-/g,"/")+" "+(it.kind==="last"?"最近更新":"更新"):"热播中";
   const rm=tvRegionMeta(it.tvRegion);
-  const sub=ep+esc(String(it.airDate||"").replace(/-/g,"/"))+" "+kind;
+  const sub=ep+esc(dateTxt);
   return '<div class="dp-card'+(followed?' followed':'')+'" data-show="'+id+'" title="'+esc(it.title)+'">'
     +'<div class="dp-poster">'+poster
     +'<span class="dp-badge-tv '+rm.cls+'">'+rm.label+'</span>'
     +'<span class="dp-star" data-follow="'+id+'" title="'+(followed?'点击移出追剧':'点击加入追剧')+'">★</span></div>'
     +'<div class="dp-name">'+esc(it.title)+'</div>'
     +'<div class="dp-sub">'+sub+'</div></div>';
+}
+// 单个 discover 源翻页拉取（失败重试 1 次），返回该页 JSON 或 null
+async function tvDiscoverPage(s,page,opt){
+  const url=tmdbUrl("/discover/tv",{page:page,sort_by:s.sort,include_adult:false,with_origin_country:s.country});
+  for(let attempt=0;attempt<2;attempt++){
+    try{
+      const x=await fetch(url,opt);
+      if(x.ok)return await x.json();
+    }catch(e){/* 超时/网络抖动，重试一次 */}
+    await new Promise(r=>setTimeout(r,350));
+  }
+  return null;
 }
 async function loadTvAuto(force){
   if(!tvAutoEnabled())return;
@@ -1362,51 +1400,50 @@ async function loadTvAuto(force){
   state.tvLoading=true;
   try{
     const opt={headers:{"Accept":"application/json"}};
-    // 大陆/韩/美 三区：大陆=热门+近期新剧，韩剧=近期新剧，美剧=热门；排除动画/综艺/脱口秀/新闻
+    // 大陆/韩/美 三区：热门 + 近期新剧多源多页扩池；排除动画/综艺/脱口秀/新闻
     const TV_SOURCES=[
-      {region:"大陆剧",country:"CN",sort:"popularity.desc",limit:8},
-      {region:"大陆剧",country:"CN",sort:"first_air_date.desc",limit:14},
-      {region:"韩剧",country:"KR",sort:"first_air_date.desc",limit:20},
-      {region:"美剧",country:"US",sort:"popularity.desc",limit:20}
+      {region:"大陆剧",country:"CN",sort:"popularity.desc",limit:30,pages:2},
+      {region:"大陆剧",country:"CN",sort:"first_air_date.desc",limit:30,pages:2},
+      {region:"韩剧",country:"KR",sort:"first_air_date.desc",limit:30,pages:2},
+      {region:"韩剧",country:"KR",sort:"popularity.desc",limit:20,pages:1},
+      {region:"美剧",country:"US",sort:"popularity.desc",limit:30,pages:2},
+      {region:"美剧",country:"US",sort:"first_air_date.desc",limit:20,pages:2}
     ];
-    // 列表源串行拉取，避免并发突发被限流导致某个区静默缺失
-    const srcRs=[];
-    for(const s of TV_SOURCES){
-      try{
-        const x=await fetch(tmdbUrl("/discover/tv",{page:1,sort_by:s.sort,include_adult:false,with_origin_country:s.country}),opt);
-        srcRs.push(x.ok?{status:"fulfilled",value:await x.json()}:{status:"rejected"});
-      }catch(e){srcRs.push({status:"rejected"});}
-    }
+    // 列表源串行 + 源内翻页，避免并发突发被限流导致某个区静默缺失
     const merged=new Map();
-    srcRs.forEach((res,idx)=>{
-      if(res.status!=="fulfilled")return;
-      const src=TV_SOURCES[idx];
-      // 先按类型过滤（动画/综艺/脱口秀/新闻），再取配额，避免热门榜被脱口秀占满导致真人剧被截断
-      const kept=(res.value.results||[]).filter(t=>{
-        if(t.media_type&&t.media_type!=="tv")return false;
-        if(!t.first_air_date)return false;
-        const g=t.genre_ids||[];
-        if(g.includes(16)||g.includes(10764)||g.includes(10767)||g.includes(10763))return false;
-        return true;
-      }).slice(0,src.limit);
-      kept.forEach(t=>{
-        if(!merged.has(t.id))merged.set(t.id,{t:t,label:src.region});
-      });
-    });
-    const list=Array.from(merged.values()).slice(0,64);
+    for(const s of TV_SOURCES){
+      let got=0;
+      for(let p=1;p<=s.pages&&got<s.limit;p++){
+        const data=await tvDiscoverPage(s,p,opt);
+        if(!data||!Array.isArray(data.results))break;
+        for(const t of data.results){
+          if(got>=s.limit)break;
+          if(t.media_type&&t.media_type!=="tv")continue;
+          if(!t.first_air_date)continue;
+          const g=t.genre_ids||[];
+          if(g.includes(16)||g.includes(10764)||g.includes(10767)||g.includes(10763))continue;
+          // 排除无类型的课程/讲座/培训班类脏数据
+          if(!g.length&&/(课程|讲座|培训班|寒假班|暑假班|公开课|训练营|学习班)/.test(t.name||""))continue;
+          got++;
+          if(!merged.has(t.id))merged.set(t.id,{t:t,label:s.region});
+        }
+        if(data.results.length<20)break; // 已到末页
+      }
+    }
+    const list=Array.from(merged.values()).slice(0,180);
     if(!list.length)throw new Error("empty");
     const today=new Date();today.setHours(0,0,0,0);
-    const minD=addDays(today,-7),maxD=addDays(today,21);
+    const minD=addDays(today,-30),maxD=addDays(today,60);
     // 详情分批并发，避免突发请求被 TMDB 限流静默丢弃
     const details=[];
-    const TV_BATCH=6;
+    const TV_BATCH=10;
     for(let bi=0;bi<list.length;bi+=TV_BATCH){
       const batch=list.slice(bi,bi+TV_BATCH);
       const rs=await Promise.allSettled(batch.map(x=>
         fetch(tmdbUrl("/tv/"+x.t.id,{}),opt).then(r=>r.ok?r.json():Promise.reject(new Error("HTTP_"+r.status)))
       ));
       details.push(...rs);
-      if(bi+TV_BATCH<list.length)await new Promise(r=>setTimeout(r,250));
+      if(bi+TV_BATCH<list.length)await new Promise(r=>setTimeout(r,120));
     }
     const items=[];
     details.forEach((res,i)=>{
@@ -1416,7 +1453,10 @@ async function loadTvAuto(force){
       let ep=null,kind="next";
       if(next&&next.air_date){const d=new Date(next.air_date+"T00:00:00");if(d>=today&&d<=maxD){ep=next;kind="next";}}
       if(!ep&&last&&last.air_date){const d=new Date(last.air_date+"T00:00:00");if(d>=minD&&d<today){ep=last;kind="last";}}
-      if(!ep||!ep.air_date)return;
+      // 无近期集数但仍在播的高热度剧：作为“热播中”兜底（无日期，不进倒计时，仅进日历本周聚合区）
+      let hot=false;
+      if(!ep&&t.status==="Returning Series"&&(t.popularity||0)>=10&&t.poster_path){hot=true;kind="hot";}
+      if(!ep&&!hot)return;
       const item={
         id:"tmdb-"+t.id,tmdbId:t.id,title:t.name||t.original_name,orig:t.original_name,
         tvRegion:tvRegion,
@@ -1427,17 +1467,19 @@ async function loadTvAuto(force){
         status:t.status==="Ended"?"已完结":"连载中",
         network:(t.networks&&t.networks[0])?t.networks[0].name:"TMDB",
         rating:t.vote_average?Math.round(t.vote_average*10)/10:0,
-        overview:t.overview||"",episodes:t.number_of_episodes||0,
-        airDate:ep.air_date,epLabel:"S"+pad(ep.season_number||1)+"E"+pad(ep.episode_number||1),
-        epName:ep.name||"",kind:kind
+        overview:(t.overview||"").slice(0,240),episodes:t.number_of_episodes||0,
+        popularity:t.popularity||0,
+        airDate:ep?ep.air_date:null,
+        epLabel:ep?("S"+pad(ep.season_number||1)+"E"+pad(ep.episode_number||1)):"",
+        epName:ep?(ep.name||""):"",kind:kind
       };
       items.push(item);
       mergeTmdbCache(item.id,item); // 供点击详情 / 加星后复用；不写 nextAir，关注后由 tmdbDetail 补全
     });
     if(items.length){
       state.tvAutoCache={fetchedAt:Date.now(),items:items};
-      save("zc_tv_auto_cache_v5",state.tvAutoCache);
-      if(state.view==="calendar")renderDayDetail();
+      save("zc_tv_auto_cache_v6",state.tvAutoCache);
+      if(state.view==="calendar"){renderDayDetail();renderCountdown();renderToday();}
     }
   }catch(e){
     state.tvFailAt=Date.now();
@@ -1558,6 +1600,16 @@ function renderDayDetail(){
   }else{
     html+='<div class="dp-grid">'+evs.map(dayCardHtml).join("")+tvItems.map(tvDayCardHtml).join("")+bgmItems.map(it=>bgmDayCardHtml(it,k)).join("")+mikanItems.map(it=>mikanDayCardHtml(it,k)).join("")+vipItems.map(it=>vipDayCardHtml(it)).join("")+'</div>';
   }
+  // 本周真人剧聚合：本周一~周日的大陆/韩/美剧（去掉当天主网格已展示的），另加在播热播兜底
+  if(tvAutoEnabled()){
+    const tvWeek=tvWeekItems(sel,new Set(tvItems.map(it=>it.id)));
+    if(tvWeek.length){
+      html+='<div class="tv-week-block"><div class="tv-week-head"><span class="tw-title">本周真人剧更新</span>'
+        +'<span class="tw-count">'+tvWeek.length+' 部 · 大陆 / 韩 / 美</span>'
+        +'<span class="tw-hint">按本周更新日期排列，右上角 ★ 可加入追剧</span></div>'
+        +'<div class="dp-grid">'+tvWeek.map(tvDayCardHtml).join("")+'</div></div>';
+    }
+  }
   box.innerHTML=html;
   $$("#dayDetail [data-show]").forEach(el=>el.addEventListener("click",()=>openShow(el.dataset.show)));
   $$("#dayDetail [data-follow]").forEach(el=>el.addEventListener("click",ev=>{ev.stopPropagation();toggleFollow(el.dataset.follow);}));
@@ -1620,10 +1672,10 @@ function renderCountdown(){
       rows.push({s,next,sub:rm.label+(it.epLabel?" · "+it.epLabel:""),tv:true});
     });
   }
-  // 已关注剧与电视剧自动源合并：电视剧最多 4 部，总计 10 条，按时间排序
+  // 已关注剧与电视剧自动源合并：电视剧最多 12 部，总计 18 条，按时间排序
   const followingRows=rows.filter(r=>!r.tv);
-  const tvRows=rows.filter(r=>r.tv).slice(0,4);
-  const withNext=followingRows.concat(tvRows).sort((a,b)=>a.next-b.next).slice(0,10);
+  const tvRows=rows.filter(r=>r.tv).slice(0,12);
+  const withNext=followingRows.concat(tvRows).sort((a,b)=>a.next-b.next).slice(0,18);
   const box=$("#countdownList");
   if(!withNext.length){box.innerHTML='<div class="empty">近期暂无更新<br>去「发现」加入或开启电视剧源</div>';return;}
   box.innerHTML=withNext.map(({s,next,sub,tv})=>{
