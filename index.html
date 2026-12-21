@@ -2379,6 +2379,10 @@ function openAnimeModal(id){
   const af=state.following[id]||{};
   const aTotal=Number(af.total)||Number(s.episodes)||0;
   const aWatched=af.watched||0;
+  // 打开弹窗时归一化历史脏状态：已看达到总集数却仍为在追/想看 → 自动置为已看完（仅在有明确总集数时）
+  if(followed&&aTotal>0&&aWatched>=aTotal&&af.status!=="done"){
+    af.status="done";save("zc_following",state.following);
+  }
   const aStatusOpts=[["watching","在追"],["done","已看完"],["plan","想看"]].map(function(o){return '<option value="'+o[0]+'" '+(af.status===o[0]?"selected":"")+'>'+o[1]+'</option>';}).join("");
   const progHtml=followed?('<div class="progress-big"><button class="pbtn" id="mMinus" title="减少一集">−</button><span class="pv">已看<input class="watched-input" id="mWatched" type="number" inputmode="numeric" min="0"'+(aTotal?' max="'+aTotal+'"':'')+' value="'+aWatched+'" aria-label="已看集数">'+(aTotal?'<span class="pv-total">/ '+aTotal+' 集</span>':'<span class="pv-total">集</span>')+'</span><button class="pbtn" id="mPlus" title="看完一集">＋</button><select class="select" id="mStatus" style="margin-left:auto">'+aStatusOpts+'</select></div>'):"";
   // 总集数手动设置（Bangumi/蜜柑日历源本身不含总集数；保存到追剧进度 following.total，步进上限/看完自动完成生效）
