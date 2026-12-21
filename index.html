@@ -594,7 +594,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261221-v17";
+const APP_VERSION="20261221-v18";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -1342,6 +1342,46 @@ function hydrateVipCovers(box){
     resolveVipCover(title).then(u=>{if(u&&img.isConnected){img.src=u;img.style.display="";}});
   });
 }
+// 日历动漫卡片无封面时，按标题自动补 TMDB 海报（TV→电影/短片回退），结果写入刮削缓存
+const _autoCoverBusy=new Set();
+async function autoCoverOne(key,title,posterEl){
+  try{
+    const r=await scrapeOneAnime({key,title,orig:"",year:""});
+    if(r&&r.error)return;
+    save("zc_anime_scrape",state.animeScrape);
+    const sc=getAnimeScrape(key);
+    if(sc&&sc.poster&&posterEl&&posterEl.isConnected){
+      posterEl.innerHTML='<img src="'+esc(sc.poster)+'" loading="lazy" referrerpolicy="no-referrer" data-title="'+esc(title)+'" onerror="animeCoverError(this,'+JSON.stringify(sc.poster).replace(/&/g,"&amp;").replace(/"/g,"&quot;")+')">';
+    }
+  }catch(e){}
+}
+function hydrateMissingCovers(box){
+  if(!box||!state.settings.tmdbKey)return;
+  const tasks=[];
+  $$("#dayDetail .dp-card").forEach(card=>{
+    const key=card.getAttribute("data-show")||"";
+    if(!/^(bgm|mikan)-/.test(key))return;
+    const poster=card.querySelector(".dp-poster");
+    if(!poster||poster.querySelector("img"))return;
+    if(getAnimeScrape(key))return; // 已有成功/未匹配缓存，渲染层已处理
+    if(_autoCoverBusy.has(key))return;
+    const nameEl=card.querySelector(".dp-name");
+    const title=(nameEl&&nameEl.textContent||"").trim();
+    if(!title)return;
+    _autoCoverBusy.add(key);
+    tasks.push({key,title,poster});
+  });
+  if(!tasks.length)return;
+  let idx=0;
+  const worker=async()=>{
+    while(idx<tasks.length){
+      const t=tasks[idx++];
+      try{await autoCoverOne(t.key,t.title,t.poster);}catch(e){}
+      await new Promise(r=>setTimeout(r,160));
+    }
+  };
+  Promise.all(Array.from({length:Math.min(3,tasks.length)},worker));
+}
 function renderVipList(){
   const box=$("#vipList");if(!box)return;
   const list=Array.isArray(state.vipSchedule)?state.vipSchedule:[];
@@ -1396,6 +1436,20 @@ async function tmdbSearch(q){
     status:t.first_air_date?"连载中":"未开播", rating:t.vote_average?Math.round(t.vote_average*10)/10:0,
     network:"TMDB", color:gradientFor(t.name||""), poster:t.poster_path?("https://images.tmdb.org/t/p/w342"+t.poster_path):null,
     overview:t.overview||"暂无简介。", firstAir:t.first_air_date, source:"tmdb"
+  }));
+}
+async function tmdbSearchMovie(q){
+  const r=await fetch(tmdbUrl("/search/movie",{query:q,include_adult:false}),{headers:{"Accept":"application/json"}});
+  if(r.status===401)throw new Error("KEY_INVALID");
+  if(!r.ok)throw new Error("HTTP_"+r.status);
+  const j=await r.json();
+  return (j.results||[]).map(t=>({
+    id:"tmdb-m-"+t.id, tmdbId:t.id, title:t.title||t.original_title, orig:t.original_title,
+    genre:(t.genre_ids&&t.genre_ids.length)?genreFromIds(t.genre_ids):"动画电影",
+    genreIds:t.genre_ids||[],
+    region:"电影", status:t.release_date?"已上映":"未上映", rating:t.vote_average?Math.round(t.vote_average*10)/10:0,
+    network:"TMDB", color:gradientFor(t.title||""), poster:t.poster_path?("https://images.tmdb.org/t/p/w342"+t.poster_path):null,
+    overview:t.overview||"暂无简介。", firstAir:t.release_date, source:"tmdb-movie", mediaType:"movie"
   }));
 }
 function genreFromIds(ids){const m={10759:"动作冒险",16:"动画",35:"喜剧",80:"犯罪",99:"纪录",18:"剧情",10751:"家庭",10765:"科幻奇幻",9648:"悬疑",10764:"真人秀",10766:"肥皂剧",10768:"战争政治",10763:"新闻"};for(const id of ids){if(m[id])return m[id];}return"剧集";}
@@ -1853,6 +1907,7 @@ function renderDayDetail(){
     el.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openVip();}});
   });
   hydrateVipCovers(box);
+  hydrateMissingCovers(box);
 }
 function coverHtml(s){
   const t=(s&&s.title)||"?";
@@ -2357,18 +2412,25 @@ async function scrapeOneAnime(t){
   let results=[];
   try{results=await tmdbSearch(t.title);}catch(e){return {error:e.message};}
   let best=matchTmdbAnime(t.title,t.orig,t.year,results);
+  let mediaType="tv";
+  // TV 未命中时回退电影/动画短片（如 Vikings Versus Cannibals 这类短片在 TMDB 归 movie）
+  if(!best){
+    try{const mv=await tmdbSearchMovie(t.title);const mb=matchTmdbAnime(t.title,t.orig,t.year,mv);if(mb){best=mb;mediaType="movie";}}catch(e){}
+  }
   if(!best&&t.orig&&normAnimeTitle(t.orig)!==normAnimeTitle(t.title)){
     try{const r2=await tmdbSearch(t.orig);best=matchTmdbAnime(t.orig,"",t.year,r2);}catch(e){}
+    if(!best){try{const mv2=await tmdbSearchMovie(t.orig);const mb2=matchTmdbAnime(t.orig,"",t.year,mv2);if(mb2){best=mb2;mediaType="movie";}}catch(e){}}
   }
   if(!best){state.animeScrape[t.key]={miss:1,ts:Date.now()};return {miss:true};}
   let imdbId="";
   try{
-    const er=await fetch(tmdbUrl("/tv/"+best.tmdbId+"/external_ids",{}),{headers:{"Accept":"application/json"}});
+    const extPath=(mediaType==="movie"?"/movie/":"/tv/")+best.tmdbId+"/external_ids";
+    const er=await fetch(tmdbUrl(extPath,{}),{headers:{"Accept":"application/json"}});
     if(er.ok){const ej=await er.json();imdbId=ej.imdb_id||"";}
   }catch(e){}
   state.animeScrape[t.key]={
     tmdbId:best.tmdbId,imdbId,title:best.title,poster:best.poster||null,
-    overview:best.overview||"",rating:best.rating||0,year:best.firstAir||"",
+    overview:best.overview||"",rating:best.rating||0,year:best.firstAir||"",mediaType,
     matched:1,ts:Date.now()
   };
   return {ok:true};
