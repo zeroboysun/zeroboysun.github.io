@@ -594,7 +594,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261222-v26";
+const APP_VERSION="20261222-v27";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -2277,7 +2277,9 @@ function toggleFollow(id){
 }
 
 /* ================= 详情弹窗 ================= */
+let _openModalId=null; // 当前打开的详情弹窗 id（异步补全回来时守卫重渲染）
 function openShow(id){
+  _openModalId=id;
   if(id.startsWith("mikan-")){openAnimeModal(id);return;}
   if(id.startsWith("bgm-")){openAnimeModal(id);return;}
   if(id.startsWith("tmdb-")&&!validTmdbId(id.slice(5))){toast("该条目数据异常，已忽略");return;}
@@ -2342,6 +2344,7 @@ function findMikanItem(mid){
   return (state.mikanFeed||[]).find(x=>String(x.id)===String(mid))||null;
 }
 function openAnimeModal(id){
+  _openModalId=id;
   const isBgm=id.startsWith("bgm-");
   const rawId=id.replace(isBgm?"bgm-":"mikan-","");
   let s=getShow(id);
@@ -2371,10 +2374,17 @@ function openAnimeModal(id){
   const realOverview=scrapedOverview||bgmOverview;
   // 追剧进度（与普通剧集弹窗一致：已看步进 + 状态下拉）
   const af=state.following[id]||{};
-  const aTotal=s.episodes||0;
+  const aTotal=Number(af.total)||Number(s.episodes)||0;
   const aWatched=af.watched||0;
   const aStatusOpts=[["watching","在追"],["done","已看完"],["plan","想看"]].map(function(o){return '<option value="'+o[0]+'" '+(af.status===o[0]?"selected":"")+'>'+o[1]+'</option>';}).join("");
   const progHtml=followed?('<div class="progress-big"><button class="pbtn" id="mMinus" title="减少一集">−</button><span class="pv">已看<input class="watched-input" id="mWatched" type="number" inputmode="numeric" min="0"'+(aTotal?' max="'+aTotal+'"':'')+' value="'+aWatched+'" aria-label="已看集数">'+(aTotal?'<span class="pv-total">/ '+aTotal+' 集</span>':'<span class="pv-total">集</span>')+'</span><button class="pbtn" id="mPlus" title="看完一集">＋</button><select class="select" id="mStatus" style="margin-left:auto">'+aStatusOpts+'</select></div>'):"";
+  // 总集数手动设置（Bangumi/蜜柑日历源本身不含总集数；保存到追剧进度 following.total，步进上限/看完自动完成生效）
+  const totalEditHtml=followed?('<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;padding:10px 14px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;font-size:13px;color:var(--sub)">'
+    +'<span style="font-weight:800">总集数</span>'
+    +'<input id="aTotalInput" type="number" min="0" inputmode="numeric" value="'+(aTotal||"")+'" placeholder="未知/连载中可留空" style="width:130px;height:34px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--card2);color:var(--txt);font-size:14px">'
+    +'<span>集</span>'
+    +'<button class="btn" id="aTotalSave" style="padding:6px 14px;font-size:13px">保存</button>'
+    +'<span style="color:var(--mut)">填好后进度上限与“看完自动完成”生效；连载中可后补</span></div>'):"";
   $("#modalBox").innerHTML=
     '<div class="modal-hero">'+heroPh+
       (poster?'<img src="'+esc(poster)+'" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(2px) brightness(.55)" onerror="this.style.display=\'none\'">':"")+
@@ -2383,6 +2393,7 @@ function openAnimeModal(id){
     '<div class="modal-body">'+
       '<p class="overview" id="animeOverview">'+(realOverview?esc(realOverview):'<span style="color:var(--mut)">简介加载中…</span>')+'</p>'+
       progHtml+
+      totalEditHtml+
       '<div class="modal-actions">'+
         (followed?'<button class="btn" id="mUnfollow">移出追剧</button>':'<button class="btn primary" id="mFollow">＋ 加入追剧</button>')+
         (sc&&sc.imdbId?'<a class="btn" href="https://www.imdb.com/title/'+encodeURIComponent(sc.imdbId)+'/" target="_blank" rel="noopener">IMDb 查看 ↗</a>':"")+
@@ -2402,6 +2413,20 @@ function openAnimeModal(id){
     }
     const aSt=$("#mStatus");
     if(aSt)aSt.onchange=e=>{state.following[id].status=e.target.value;save("zc_following",state.following);renderAll();toast("状态已更新");};
+    const aTotalSave=$("#aTotalSave"),aTotalIn=$("#aTotalInput");
+    if(aTotalSave&&aTotalIn){
+      const saveTotal=()=>{
+        const n=Math.max(0,parseInt(aTotalIn.value,10)||0);
+        if(!state.following[id])state.following[id]={};
+        state.following[id].total=n;
+        if(n>0&&(state.following[id].watched||0)>=n)state.following[id].status="done";
+        save("zc_following",state.following);
+        toast(n?("总集数已设为 "+n+" 集"):"已清空总集数","ok");
+        openAnimeModal(id);
+      };
+      aTotalSave.onclick=saveTotal;
+      aTotalIn.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();saveTotal();}});
+    }
   }else{$("#mFollow").onclick=()=>{toggleFollow(id);refresh();};}
   // 简介缺失时按需异步补全（不跳转页面）
   const ov=$("#animeOverview");
@@ -2409,6 +2434,8 @@ function openAnimeModal(id){
     if(isBgm)fetchBgmSummary(rawId,ov,id);
     else fetchMikanSummary(rawId,ov,id);
   }
+  // 已加入追剧且尚无总集数时，Bangumi 自动拉取话数回填（蜜柑无稳定集数接口，靠手动设置）
+  if(followed&&isBgm&&!aTotal){fetchBgmEps(rawId,id);}
 }
 // Bangumi 详情接口补简介（浏览器侧直连 api.bgm.tv）
 async function fetchBgmSummary(bid,ovEl,modalId){
@@ -2423,6 +2450,27 @@ async function fetchBgmSummary(bid,ovEl,modalId){
       if(ovEl)ovEl.textContent=summary;
     }else if(ovEl){ovEl.innerHTML='<span style="color:var(--mut)">暂无简介，可点下方按钮查看详情。</span>';}
   }catch(e){if(ovEl)ovEl.innerHTML='<span style="color:var(--mut)">简介暂时加载失败，可点下方按钮查看详情。</span>';}
+}
+// Bangumi 详情自动补总集数（仅在用户未手动设置时；浏览器侧直连 api.bgm.tv，连载中可能为已播话数）
+async function fetchBgmEps(bid,modalId){
+  try{
+    const r=await fetch("https://api.bgm.tv/v0/subjects/"+encodeURIComponent(bid),{headers:{"Accept":"application/json"}});
+    if(!r.ok)return;
+    const d=await r.json();
+    let eps=0;
+    if(typeof d.eps==="number")eps=d.eps;
+    else if(Array.isArray(d.eps))eps=d.eps.length;
+    if(!eps&&d.total_episodes)eps=Number(d.total_episodes)||0;
+    if(eps>0){
+      const f=state.following[modalId];
+      if(f&&!f.total){
+        f.total=eps;
+        save("zc_following",state.following);
+        const it=findBgmItem(bid);if(it)it.eps=eps;
+        if(_openModalId===modalId&&$("#modalMask").classList.contains("show"))openAnimeModal(modalId);
+      }
+    }
+  }catch(e){}
 }
 // 蜜柑详情页经代理抓取简介（自定义代理优先，公共代理兜底）
 async function fetchMikanSummary(mid,ovEl,modalId){
@@ -2593,7 +2641,7 @@ window.animeCoverError=function(img,fallback){
     p.appendChild(s);
   }
 };
-function closeModal(){$("#modalMask").classList.remove("show");}
+function closeModal(){$("#modalMask").classList.remove("show");_openModalId=null;}
 $("#modalMask").addEventListener("click",e=>{if(e.target.id==="modalMask")closeModal();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal();});
 
