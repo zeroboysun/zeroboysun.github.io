@@ -269,9 +269,18 @@ header.top{position:sticky;top:0;z-index:50;background:rgba(13,16,23,.86);backdr
 .modal-body{padding:18px 20px 22px}
 .modal-body .overview{color:var(--sub);font-size:14px;line-height:1.8;margin:12px 0 16px}
 .modal-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
-.progress-big{display:flex;align-items:center;gap:12px;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:6px}
+.progress-big{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-top:6px}
 .progress-big .pbtn{width:32px;height:32px;font-size:18px}
-.progress-big .pv{font-weight:800;font-size:15px;min-width:120px;text-align:center}
+.progress-big .pv{font-weight:800;font-size:15px;min-width:120px;text-align:center;display:inline-flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap}
+.watched-input{width:54px;height:30px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--txt);font-size:15px;font-weight:800;text-align:center;padding:0 4px;outline:none;-moz-appearance:textfield;appearance:textfield;transition:border-color .12s}
+.watched-input:focus{border-color:var(--pri);box-shadow:0 0 0 2px rgba(255,154,67,.18)}
+.watched-input::-webkit-outer-spin-button,.watched-input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.progress-big .watched-input{width:62px;height:34px;font-size:17px}
+.progress-val{display:inline-flex;align-items:center;justify-content:center;gap:3px;flex-wrap:wrap}
+.progress-val .watched-input{width:46px;height:24px;font-size:12.5px}
+.pv-total{color:var(--sub);font-weight:700}
+.pv-pct{color:var(--mut);font-weight:700}
+@media(max-width:720px){.progress-big{gap:9px;padding:10px 12px}.progress-big .pv{min-width:0;font-size:14px}.progress-big .watched-input{width:56px;height:32px;font-size:16px}.progress-big .select{margin-left:0!important;flex:1 1 100%;order:5}}
 /* toast */
 .toast-wrap{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
 .toast{background:var(--card2);border:1px solid var(--line);color:var(--txt);padding:11px 18px;border-radius:12px;font-size:13.5px;font-weight:600;box-shadow:var(--shadow);animation:toastIn .25s ease;max-width:90vw}
@@ -545,7 +554,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261221-v8";
+const APP_VERSION="20261221-v9";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -1635,7 +1644,7 @@ function showCard(s){
       '<div class="next">'+(next?'下次更新 <b>'+fmtCountdown(next.getTime()-Date.now())+'</b>':'<span style="color:var(--mut)">暂无排期</span>')+'</div>'+
       '<div class="progress-row">'+
         '<button class="pbtn" data-act="minus" data-id="'+s.id+'" title="减少一集">−</button>'+
-        '<span class="progress-val">'+watched+(total?" / "+total:"")+' 集'+(total?' · '+pct+'%':'')+'</span>'+
+        '<span class="progress-val"><input class="watched-input" data-act="watched" data-id="'+s.id+'" type="number" inputmode="numeric" min="0"'+(total?' max="'+total+'"':'')+' value="'+watched+'" aria-label="已看集数"><span class="pv-total">'+(total?"/ "+total+" 集":"集")+'</span>'+(total?'<span class="pv-pct">· '+pct+'%</span>':'')+'</span>'+
         '<button class="pbtn" data-act="plus" data-id="'+s.id+'" title="看完一集">+</button>'+
         '<span class="mini-status '+sc+'" data-act="status" data-id="'+s.id+'">'+sl+'</span>'+
       '</div></div></div>';
@@ -1743,11 +1752,28 @@ function bindCardEvents(root){
       else if(act==="follow")toggleFollow(id);
     });
   });
+  $$('input[data-act="watched"]',root).forEach(inp=>{
+    inp.addEventListener("change",()=>setWatched(inp.dataset.id,inp.value));
+    inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();inp.blur();}});
+  });
 }
 function changeProgress(id,delta){
   const f=state.following[id];if(!f)return;
   const s=getShow(id);const total=s&&s.episodes?s.episodes:9999;
   f.watched=Math.max(0,Math.min(total,(f.watched||0)+delta));
+  if(f.watched>0&&f.status==="plan")f.status="watching";
+  if(s&&s.episodes&&f.watched>=s.episodes)f.status="done";
+  save("zc_following",state.following);renderFollowing();renderCountdown();
+  toast("已看 "+f.watched+" 集","ok");
+}
+function setWatched(id,raw){
+  const f=state.following[id];if(!f)return;
+  const s=getShow(id);const total=s&&s.episodes?s.episodes:0;
+  const cap=total||9999;
+  let n=parseInt(String(raw==null?"":raw).trim(),10);
+  if(isNaN(n)||n<0)n=0;
+  n=Math.min(cap,n);
+  f.watched=n;
   if(f.watched>0&&f.status==="plan")f.status="watching";
   if(s&&s.episodes&&f.watched>=s.episodes)f.status="done";
   save("zc_following",state.following);renderFollowing();renderCountdown();
@@ -1818,7 +1844,7 @@ function openShow(id){
       (!next&&!s.airDate?'<div class="kv"><span class="k">更新排期</span><span class="v">暂无未来排期</span></div>':'')+
       (s.nextEpLabel?'<div class="kv"><span class="k">下一集</span><span class="v">'+esc(s.nextEpLabel)+(s.nextEpName?" · "+esc(s.nextEpName):"")+'</span></div>':'')+
       '<p class="overview">'+esc(s.overview||"暂无简介。")+'</p>'+
-      (followed?'<div class="progress-big"><button class="pbtn" id="mMinus">−</button><span class="pv">已看 '+watched+(total?" / "+total:"")+' 集</span><button class="pbtn" id="mPlus">＋</button>'+
+      (followed?'<div class="progress-big"><button class="pbtn" id="mMinus" title="减少一集">−</button><span class="pv">已看<input class="watched-input" id="mWatched" type="number" inputmode="numeric" min="0"'+(total?' max="'+total+'"':'')+' value="'+watched+'" aria-label="已看集数">'+(total?'<span class="pv-total">/ '+total+' 集</span>':'<span class="pv-total">集</span>')+'</span><button class="pbtn" id="mPlus" title="看完一集">＋</button>'+
         '<select class="select" id="mStatus" style="margin-left:auto">'+statusOpts+'</select></div>':'')+
       '<div class="modal-actions">'+
         (followed?'<button class="btn" id="mUnfollow">移出追剧</button>':'<button class="btn primary" id="mFollow">＋ 加入追剧</button>')+
@@ -1829,6 +1855,12 @@ function openShow(id){
   if(followed){
     $("#mPlus").onclick=()=>{changeProgress(id,1);openShow(id);};
     $("#mMinus").onclick=()=>{changeProgress(id,-1);openShow(id);};
+    const wIn=$("#mWatched");
+    if(wIn){
+      const commitWatched=()=>{setWatched(id,wIn.value);openShow(id);};
+      wIn.addEventListener("change",commitWatched);
+      wIn.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();wIn.blur();}});
+    }
     $("#mStatus").onchange=e=>{f.status=e.target.value;save("zc_following",state.following);renderAll();toast("状态已更新");};
     $("#mUnfollow").onclick=()=>{toggleFollow(id);closeModal();};
   }else{
