@@ -159,6 +159,8 @@ header.top{position:sticky;top:0;z-index:50;background:rgba(13,16,23,.86);backdr
 .dp-name{font-size:14px;font-weight:800;color:var(--txt);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.7em}
 .dp-sub{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dp-sub .dp-ep{color:var(--pri2);font-weight:700;margin-right:5px}
+.dp-badge-tv{position:absolute;left:7px;top:7px;z-index:3;font-size:10px;font-weight:900;letter-spacing:.5px;color:#fff;background:linear-gradient(135deg,#6366f1,#0ea5e9);padding:2px 7px;border-radius:999px;box-shadow:0 2px 8px rgba(0,0,0,.4);pointer-events:none}
+.dp-sub .tv-tag{display:inline-block;font-size:10px;font-weight:800;color:#7dd3fc;background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.35);border-radius:6px;padding:0 5px;margin-right:5px;vertical-align:1px}
 /* 国漫会员提前看卡片 */
 .vip-card{text-decoration:none;color:inherit}
 .vip-poster{display:flex;flex-direction:column;justify-content:space-between;padding:10px;gap:6px}
@@ -451,6 +453,12 @@ footer.foot a{color:var(--sub)}
           3. Key 只存于当前浏览器 localStorage，不会上传到服务器或写入仓库。未配置时使用内置混合示例数据，功能可完整体验。<br>
           4. 若搜索无结果，多为网络无法访问 api.tmdb.org，请开启代理后重试。
         </p>
+        <div class="field" style="margin-top:14px">
+          <label style="display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:700">
+            <input type="checkbox" id="tvAutoToggle" style="width:17px;height:17px;accent-color:var(--pri2);flex:0 0 auto">
+            日历自动显示热门电视剧更新（全球热门 + 大陆热门，按播出日期入日历，无需手动加星）
+          </label>
+        </div>
       </div>
       <div class="panel">
         <h3><span class="dot"></span>动漫更新源 · 蜜柑计划（可选）</h3>
@@ -533,7 +541,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261221-v3";
+const APP_VERSION="20261221-v4";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -581,7 +589,9 @@ const state={
   bgmCache:load("zc_bgm_cache",{}),
   bgmCalendar:null, bgmLoaded:false, bgmLoading:false,
   mikanFeed:[], mikanCache:load("zc_mikan_cache",{}), mikanLoaded:false, mikanLoading:false, mikanFailAt:0,
-  vipSchedule:load("zc_vip_schedule",[])   // 用户手动添加的国漫会员排期 [{id,title,platform,tier,weekday,time,note}]
+  vipSchedule:load("zc_vip_schedule",[]),  // 用户手动添加的国漫会员排期 [{id,title,platform,tier,weekday,time,note}]
+  tvAutoCache:load("zc_tv_auto_cache",{fetchedAt:0,items:[]}), // TMDB 电视剧自动更新源 {fetchedAt,items:[{id,airDate,epLabel,kind,...}]}
+  tvLoading:false, tvFailAt:0
 };
 // 首次使用：把示例剧默认加入追剧
 if(Object.keys(state.following).length===0){
@@ -1262,6 +1272,96 @@ function followShows(list){
   save("zc_following",state.following);save("zc_tmdb_cache",state.tmdbCache);
   return added;
 }
+
+/* ================= 电视剧自动更新源（TMDB，无需手动关注） ================= */
+const TV_AUTO_CACHE_TTL=6*3600*1000;
+function tvAutoEnabled(){return !!state.settings.tmdbKey && state.settings.tvSource!==false;}
+function tvItemsForDate(k){
+  const items=(state.tvAutoCache&&Array.isArray(state.tvAutoCache.items))?state.tvAutoCache.items:[];
+  return items.filter(it=>it.airDate===k);
+}
+function tvDayCardHtml(it){
+  const id=it.id;const followed=isFollowing(id);
+  const poster=it.poster
+    ?'<img src="'+it.poster+'" loading="lazy" onerror="this.style.display=\'none\'">'
+    :'<span class="dp-ph" style="background:'+(it.color||gradientFor(it.title))+'">'+esc((it.title||"剧").slice(0,1))+'</span>';
+  const ep=it.epLabel?'<span class="dp-ep">'+esc(it.epLabel)+'</span>':"";
+  const kind=it.kind==="last"?"最近更新":"更新";
+  const sub='<span class="tv-tag">电视剧</span>'+ep+esc(String(it.airDate||"").replace(/-/g,"/"))+" "+kind;
+  return '<div class="dp-card'+(followed?' followed':'')+'" data-show="'+id+'" title="'+esc(it.title)+'">'
+    +'<div class="dp-poster">'+poster
+    +'<span class="dp-badge-tv">电视剧</span>'
+    +'<span class="dp-star" data-follow="'+id+'" title="'+(followed?'点击移出追剧':'点击加入追剧')+'">★</span></div>'
+    +'<div class="dp-name">'+esc(it.title)+'</div>'
+    +'<div class="dp-sub">'+sub+'</div></div>';
+}
+async function loadTvAuto(force){
+  if(!tvAutoEnabled())return;
+  if(state.tvLoading)return;
+  const now=Date.now();
+  const cached=state.tvAutoCache||{fetchedAt:0,items:[]};
+  if(!force&&cached.fetchedAt&&(now-cached.fetchedAt<TV_AUTO_CACHE_TTL)&&Array.isArray(cached.items)&&cached.items.length)return;
+  if(!force&&state.tvFailAt&&now-state.tvFailAt<60000)return;
+  state.tvLoading=true;
+  try{
+    const opt={headers:{"Accept":"application/json"}};
+    const [trendR,cnR]=await Promise.allSettled([
+      fetch(tmdbUrl("/trending/tv/week",{page:1}),opt).then(r=>r.ok?r.json():Promise.reject(new Error("HTTP_"+r.status))),
+      fetch(tmdbUrl("/discover/tv",{page:1,sort_by:"popularity.desc",include_adult:false,with_origin_country:"CN"}),opt).then(r=>r.ok?r.json():Promise.reject(new Error("HTTP_"+r.status)))
+    ]);
+    const map=new Map();
+    const pushList=j=>{(j.results||[]).forEach(t=>{
+      if(t.media_type&&t.media_type!=="tv")return;
+      if(!t.first_air_date)return;
+      const g=t.genre_ids||[];
+      if(g.includes(10764)||g.includes(10767)||g.includes(10763))return; // 综艺/脱口秀/新闻
+      if(!map.has(t.id))map.set(t.id,t);
+    });};
+    if(trendR.status==="fulfilled")pushList(trendR.value);
+    if(cnR.status==="fulfilled")pushList(cnR.value);
+    const list=Array.from(map.values()).slice(0,36);
+    if(!list.length)throw new Error("empty");
+    const today=new Date();today.setHours(0,0,0,0);
+    const minD=addDays(today,-7),maxD=addDays(today,21);
+    const details=await Promise.allSettled(list.map(t=>
+      fetch(tmdbUrl("/tv/"+t.id,{}),opt).then(r=>r.ok?r.json():Promise.reject(new Error("HTTP_"+r.status)))
+    ));
+    const items=[];
+    details.forEach((res,i)=>{
+      if(res.status!=="fulfilled")return;
+      const t=res.value;
+      const next=t.next_episode_to_air,last=t.last_episode_to_air;
+      let ep=null,kind="next";
+      if(next&&next.air_date){const d=new Date(next.air_date+"T00:00:00");if(d>=today&&d<=maxD){ep=next;kind="next";}}
+      if(!ep&&last&&last.air_date){const d=new Date(last.air_date+"T00:00:00");if(d>=minD&&d<today){ep=last;kind="last";}}
+      if(!ep||!ep.air_date)return;
+      const item={
+        id:"tmdb-"+t.id,tmdbId:t.id,title:t.name||t.original_name,orig:t.original_name,
+        genre:(t.genres&&t.genres[0])?t.genres[0].name:genreFromIds(t.genre_ids||[]),
+        region:regionFromCountries(t.origin_country),
+        poster:t.poster_path?("https://images.tmdb.org/t/p/w342"+t.poster_path):null,
+        color:gradientFor(t.name||""),source:"tmdb",
+        status:t.status==="Ended"?"已完结":"连载中",
+        network:(t.networks&&t.networks[0])?t.networks[0].name:"TMDB",
+        rating:t.vote_average?Math.round(t.vote_average*10)/10:0,
+        overview:t.overview||"",episodes:t.number_of_episodes||0,
+        airDate:ep.air_date,epLabel:"S"+pad(ep.season_number||1)+"E"+pad(ep.episode_number||1),
+        epName:ep.name||"",kind:kind
+      };
+      items.push(item);
+      mergeTmdbCache(item.id,item); // 供点击详情 / 加星后复用；不写 nextAir，关注后由 tmdbDetail 补全
+    });
+    if(items.length){
+      state.tvAutoCache={fetchedAt:Date.now(),items:items};
+      save("zc_tv_auto_cache",state.tvAutoCache);
+      if(state.view==="calendar")renderDayDetail();
+    }
+  }catch(e){
+    state.tvFailAt=Date.now();
+  }finally{
+    state.tvLoading=false;
+  }
+}
 async function migrateToTmdb(){
   if(!state.settings.tmdbKey)return;
   if(load("zc_data_version",0)>=2)return;
@@ -1338,7 +1438,7 @@ function renderCalendar(){
   body.innerHTML=html;
   $$("#calBody .wt-tab").forEach(tab=>tab.addEventListener("click",()=>selectDay(tab.dataset.date)));
   renderDayDetail();
-  renderCountdown();renderToday();loadAnimeRec();loadBgmCalendar();loadMikanUpdates();
+  renderCountdown();renderToday();loadAnimeRec();loadBgmCalendar();loadMikanUpdates();loadTvAuto();
 }
 // 选中某一天：切换顶部星期 Tab + 下方展示当天全部更新海报
 function selectDay(k){
@@ -1357,10 +1457,13 @@ function renderDayDetail(){
   const start=new Date(sel);start.setHours(0,0,0,0);
   const end=addDays(start,1);
   const evs=eventsInRange(start,end).filter(e=>e.date===k);
+  const evShowIds=new Set(evs.map(e=>e.showId));
   const bgmItems=bgmItemsForDate(sel);
   const mikanItems=mikanItemsForDate(sel);
   const vipItems=vipItemsForDate(sel);
-  const total=evs.length+bgmItems.length+mikanItems.length+vipItems.length;
+  // 电视剧自动源：开关开启时显示；已在“我的追剧”事件里的同剧不重复展示
+  const tvItems=tvAutoEnabled()?tvItemsForDate(k).filter(it=>!evShowIds.has(it.id)):[];
+  const total=evs.length+bgmItems.length+mikanItems.length+vipItems.length+tvItems.length;
   const isToday=k===dkey(new Date());
   const wdName=WEEK_CN[sel.getDay()];
   const loading=(state.bgmLoading&&!state.bgmCalendar)||(state.mikanLoading&&!state.mikanFeed.length);
@@ -1370,7 +1473,7 @@ function renderDayDetail(){
   if(!total){
     html+='<div class="dp-empty">'+(loading?'动漫更新加载中…':'这一天没有更新安排<br>点上方其他星期看看～')+'</div>';
   }else{
-    html+='<div class="dp-grid">'+evs.map(dayCardHtml).join("")+bgmItems.map(it=>bgmDayCardHtml(it,k)).join("")+mikanItems.map(it=>mikanDayCardHtml(it,k)).join("")+vipItems.map(it=>vipDayCardHtml(it)).join("")+'</div>';
+    html+='<div class="dp-grid">'+evs.map(dayCardHtml).join("")+tvItems.map(tvDayCardHtml).join("")+bgmItems.map(it=>bgmDayCardHtml(it,k)).join("")+mikanItems.map(it=>mikanDayCardHtml(it,k)).join("")+vipItems.map(it=>vipDayCardHtml(it)).join("")+'</div>';
   }
   box.innerHTML=html;
   $$("#dayDetail [data-show]").forEach(el=>el.addEventListener("click",()=>openShow(el.dataset.show)));
@@ -1670,6 +1773,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal();});
 /* ================= 设置 ================= */
 function renderSettings(){
   $("#tmdbKey").value=state.settings.tmdbKey||"";
+  const tvt=$("#tvAutoToggle");if(tvt)tvt.checked=state.settings.tvSource!==false;
   const mp=$("#mikanProxy");if(mp)mp.value=state.settings.mikanProxy||"";
   $("#statFollow").textContent=Object.keys(state.following).length+" 部";
   $("#statCache").textContent=Object.keys(state.tmdbCache).length+" 部";
@@ -1689,6 +1793,13 @@ $("#saveKeyBtn").onclick=()=>{
   if(k){syncTmdbFollowing().then(()=>renderAll());}
 };
 $("#clearKeyBtn").onclick=()=>{$("#tmdbKey").value="";state.settings.tmdbKey="";save("zc_settings",state.settings);updateSrcBadge();toast("已清除 Key");};
+const _tvToggle=$("#tvAutoToggle");
+if(_tvToggle)_tvToggle.onchange=()=>{
+  state.settings.tvSource=_tvToggle.checked;
+  save("zc_settings",state.settings);
+  if(_tvToggle.checked){toast("已开启电视剧自动更新","ok");loadTvAuto(true);}
+  else{toast("已关闭电视剧自动更新");renderDayDetail();}
+};
 const _saveMikanProxy=()=>{const mp=$("#mikanProxy");if(!mp)return;state.settings.mikanProxy=mp.value.trim();save("zc_settings",state.settings);toast(state.settings.mikanProxy?"蜜柑代理已保存":"已改用内置公共代理","ok");};
 const _clearMikanProxy=()=>{const mp=$("#mikanProxy");if(mp)mp.value="";state.settings.mikanProxy="";save("zc_settings",state.settings);toast("已清除自定义代理");};
 const _smb=$("#saveMikanProxyBtn");if(_smb)_smb.onclick=_saveMikanProxy;
