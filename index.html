@@ -594,7 +594,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261221-v18";
+const APP_VERSION="20261222-v19";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -667,10 +667,14 @@ if(Object.keys(state.following).length===0){
 }
 function allShows(){
   const map={};
-  DEMO.forEach(s=>map[s.id]=s);
-  Object.values(state.tmdbCache).forEach(s=>map[s.id]=s);
-  Object.values(state.bgmCache||{}).forEach(s=>map[s.id]=s);
-  Object.values(state.mikanCache||{}).forEach(s=>map[s.id]=s);
+  // 字段合并：后放入的源覆盖同名字段，但保留先放入源的独有字段（如 tvAuto 的 airDate/epLabel/kind）
+  const put=s=>{ if(!s||!s.id)return; map[s.id]=Object.assign({},map[s.id]||{},s); };
+  DEMO.forEach(put);
+  // 真人剧自动源（大陆/韩/美）：未加入追剧时也能在点击详情时被找到，避免“剧集数据不存在”
+  (state.tvAutoCache&&Array.isArray(state.tvAutoCache.items)?state.tvAutoCache.items:[]).forEach(put);
+  Object.values(state.tmdbCache).forEach(put);
+  Object.values(state.bgmCache||{}).forEach(put);
+  Object.values(state.mikanCache||{}).forEach(put);
   return Object.values(map);
 }
 function getShow(id){return allShows().find(s=>s.id===id);}
@@ -2201,11 +2205,12 @@ function openShow(id){
   const next=nextAirOf(s);
   const followed=isFollowing(id);
   const total=s.episodes||0;const watched=f.watched||0;
-  const heroBg=s.backdrop?('style="background-image:url('+s.backdrop+')"'):'';
-  const heroPh=s.backdrop?'':'<div class="ph" style="background:'+(s.color||gradientFor(s.title))+'">'+esc(s.title.slice(0,1))+'</div>';
+  const heroImg=s.backdrop||s.poster||"";
+  const heroBg=heroImg?('style="background-image:url('+heroImg+')"'):'';
+  const heroPh=heroImg?'':'<div class="ph" style="background:'+(s.color||gradientFor(s.title))+'">'+esc(s.title.slice(0,1))+'</div>';
   const statusOpts=[["watching","在追"],["done","已看完"],["plan","想看"]].map(([v,l])=>'<option value="'+v+'" '+(f.status===v?"selected":"")+'>'+l+'</option>').join("");
   $("#modalBox").innerHTML=
-    '<div class="modal-hero">'+(s.backdrop?'<div class="bg" '+heroBg+'></div>':'')+heroPh+
+    '<div class="modal-hero">'+(heroImg?'<div class="bg" '+heroBg+'></div>':'')+heroPh+
       '<button class="modal-close" id="modalClose">✕</button>'+
       '<div class="hero-info"><h3>'+esc(s.title)+'</h3><div class="meta">'+
         '<span class="chip genre">'+esc(s.genre||"")+'</span><span class="chip status-'+s.status+'">'+esc(s.status||"")+'</span>'+
