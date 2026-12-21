@@ -48,6 +48,7 @@ header.top{position:sticky;top:0;z-index:50;background:rgba(13,16,23,.86);backdr
 .btn:hover{border-color:var(--pri);transform:translateY(-1px)}
 .btn.primary{background:linear-gradient(135deg,var(--pri),var(--pri2));border-color:transparent;color:#fff;box-shadow:0 6px 18px rgba(255,94,126,.32)}
 .btn.ghost{background:transparent}
+#scrapeAnimeBtn:disabled{opacity:.65;cursor:wait}
 .btn.sm{padding:6px 11px;font-size:12.5px;border-radius:8px}
 .btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
 .chip{font-size:11.5px;padding:3px 9px;border-radius:999px;background:var(--card2);border:1px solid var(--line);color:var(--sub);white-space:nowrap}
@@ -356,6 +357,7 @@ footer.foot a{color:var(--sub)}
           <div class="title" id="calTitle">—</div>
           <button class="btn sm ghost" id="nextBtn">下一页 ›</button>
           <div class="spacer">
+            <button class="btn sm ghost" id="scrapeAnimeBtn" title="用 TMDB 批量刮削日历动漫的封面与简介（条目含 IMDb 编号），结果保存在本浏览器">🖼 刮削动漫</button>
             <button class="btn sm primary" id="calTodayBtn">今天</button>
           </div>
         </div>
@@ -554,7 +556,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261221-v9";
+const APP_VERSION="20261221-v10";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -613,7 +615,9 @@ const state={
   mikanFeed:[], mikanCache:load("zc_mikan_cache",{}), mikanLoaded:false, mikanLoading:false, mikanFailAt:0,
   vipSchedule:load("zc_vip_schedule",[]),  // 用户手动添加的国漫会员排期 [{id,title,platform,tier,weekday,time,note}]
   tvAutoCache:load("zc_tv_auto_cache_v5",{fetchedAt:0,items:[]}), // 大陆/韩/美电视剧自动更新源 {fetchedAt,items:[{id,tvRegion,airDate,epLabel,kind,...}]}
-  tvLoading:false, tvFailAt:0
+  tvLoading:false, tvFailAt:0,
+  animeScrape:load("zc_anime_scrape",{}), // 动漫 TMDB 刮削缓存 {bgm-xx/mikan-xx/vip-xx:{tmdbId,imdbId,poster,overview,rating,ts,miss}}
+  scraping:false
 };
 // 清理早期残留的非法 TMDB 关注 key（如 tmdb-t1），避免详情请求 404
 cleanDirtyFollowing();
@@ -711,13 +715,18 @@ function bgmItemsForDate(date){
 function bgmDayCardHtml(it,dateKey){
   const id="bgm-"+it.id;
   const followed=isFollowing(id);
-  const poster=(it.images&&it.images.large)?String(it.images.large).replace(/^http:\/\//,"https://"):null;
+  const bgmPoster=(it.images&&it.images.large)?String(it.images.large).replace(/^http:\/\//,"https://"):null;
+  const sc=getAnimeScrape(id);
+  const poster=(sc&&sc.poster)||bgmPoster;
   const title=it.name_cn||it.name||"未命名";
   const ds=String(dateKey||"").replace(/-/g,"/");
   const score=(it.rating&&it.rating.score)?(" · ★"+it.rating.score):"";
   const sub=esc(ds)+" 更新"+score;
+  const posterErr=(sc&&sc.poster&&bgmPoster)
+    ?'onerror="animeCoverError(this,'+JSON.stringify(bgmPoster).replace(/&/g,"&amp;").replace(/"/g,"&quot;")+')"'
+    :'onerror="this.style.display=\'none\'"';
   return '<div class="dp-card'+(followed?' followed':'')+'" data-show="'+id+'" title="'+esc(title)+'">'
-    +'<div class="dp-poster">'+(poster?'<img src="'+poster+'" loading="lazy" onerror="this.style.display=\'none\'">':'<span class="dp-ph">'+esc(title.slice(0,1))+'</span>')
+    +'<div class="dp-poster">'+(poster?'<img src="'+esc(poster)+'" loading="lazy" data-title="'+esc(title)+'" '+posterErr+'>':'<span class="dp-ph">'+esc(title.slice(0,1))+'</span>')
     +'<span class="dp-star" data-follow="'+id+'" title="'+(followed?'点击移出追剧':'点击加入追剧')+'">★</span></div>'
     +'<div class="dp-name">'+esc(title)+'</div>'
     +'<div class="dp-sub">'+sub+'</div></div>';
@@ -848,11 +857,19 @@ function mikanDayCardHtml(it,dateKey){
   const title=it.title||"未命名";
   const ds=String(dateKey||"").replace(/-/g,"/");
   const sub=esc(ds)+" 更新";
-  const cover=it.cover?String(it.cover).replace(/&/g,"&amp;"):"";
+  const rawCover=it.cover||"";
+  const cover=rawCover?String(rawCover).replace(/&/g,"&amp;"):"";
+  const sc=getAnimeScrape(id);
   const errArg=JSON.stringify(title).replace(/&/g,"&amp;").replace(/"/g,"&quot;");
-  const poster=cover
-    ? '<img src="'+cover+'" loading="lazy" referrerpolicy="no-referrer" onerror="mikanCoverError(this,'+errArg+')">'
-    : '<span class="dp-ph">'+esc(title.slice(0,1))+'</span>';
+  let poster;
+  if(sc&&sc.poster){
+    const fb=rawCover?('onerror="animeCoverError(this,'+JSON.stringify(rawCover).replace(/&/g,"&amp;").replace(/"/g,"&quot;")+')"'):'onerror="this.style.display=\'none\'"';
+    poster='<img src="'+esc(sc.poster)+'" loading="lazy" referrerpolicy="no-referrer" data-title="'+esc(title)+'" '+fb+'>';
+  }else if(cover){
+    poster='<img src="'+cover+'" loading="lazy" referrerpolicy="no-referrer" onerror="mikanCoverError(this,'+errArg+')">';
+  }else{
+    poster='<span class="dp-ph">'+esc(title.slice(0,1))+'</span>';
+  }
   return '<div class="dp-card'+(followed?' followed':'')+'" data-show="'+id+'" title="'+esc(title)+'">'
     +'<div class="dp-poster">'+poster
     +'<span class="dp-star" data-follow="'+id+'" title="'+(followed?'点击移出追剧':'点击加入追剧')+'">★</span></div>'
@@ -1891,23 +1908,29 @@ function openAnimeModal(id){
     extUrl=(s&&s.url)||("https://mikanime.tv/Home/Bangumi/"+rawId);
   }
   if(!s){toast("动漫数据不存在");return;}
+  const sc=getAnimeScrape(id);
   const followed=isFollowing(id);
-  const poster=s.poster||null;
+  const poster=(sc&&sc.poster)||s.poster||null;
   const heroPh=poster?"":('<div class="ph" style="background:'+(s.color||gradientFor(s.title))+'">'+esc((s.title||"番").slice(0,1))+'</div>');
+  const showRating=(sc&&sc.rating)||s.rating||0;
   const metaChips=[
-    s.rating?'<span class="chip" style="color:var(--gold)">★ '+s.rating+'</span>':"",
+    showRating?'<span class="chip" style="color:var(--gold)">★ '+showRating+'</span>':"",
     s.firstAir?'<span class="chip">'+esc(s.firstAir)+'</span>':"",
     '<span class="chip status-连载中">'+esc(s.status||"连载中")+'</span>'
   ].join("");
+  const scrapedOverview=(sc&&sc.overview)?sc.overview:"";
+  const bgmOverview=(s.overview&&!/前往蜜柑查看详情/.test(s.overview))?s.overview:"";
+  const realOverview=scrapedOverview||bgmOverview;
   $("#modalBox").innerHTML=
     '<div class="modal-hero">'+heroPh+
-      (poster?'<img src="'+poster+'" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(2px) brightness(.55)" onerror="this.style.display=\'none\'">':"")+
+      (poster?'<img src="'+esc(poster)+'" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(2px) brightness(.55)" onerror="this.style.display=\'none\'">':"")+
       '<button class="modal-close" id="modalClose">✕</button>'+
       '<div class="hero-info"><h3>'+esc(s.title)+'</h3><div class="meta">'+metaChips+'</div></div></div>'+
     '<div class="modal-body">'+
-      '<p class="overview" id="animeOverview">'+(s.overview&&!/前往蜜柑查看详情/.test(s.overview)?esc(s.overview):'<span style="color:var(--mut)">简介加载中…</span>')+'</p>'+
+      '<p class="overview" id="animeOverview">'+(realOverview?esc(realOverview):'<span style="color:var(--mut)">简介加载中…</span>')+'</p>'+
       '<div class="modal-actions">'+
         (followed?'<button class="btn" id="mUnfollow">移出追剧</button>':'<button class="btn primary" id="mFollow">＋ 加入追剧</button>')+
+        (sc&&sc.imdbId?'<a class="btn" href="https://www.imdb.com/title/'+encodeURIComponent(sc.imdbId)+'/" target="_blank" rel="noopener">IMDb 查看 ↗</a>':"")+
         '<a class="btn" href="'+extUrl+'" target="_blank" rel="noopener">查看详情 ↗</a>'+
       '</div></div>';
   $("#modalMask").classList.add("show");
@@ -1917,8 +1940,7 @@ function openAnimeModal(id){
   else{$("#mFollow").onclick=()=>{toggleFollow(id);refresh();};}
   // 简介缺失时按需异步补全（不跳转页面）
   const ov=$("#animeOverview");
-  const hasReal=s.overview&&!/前往蜜柑查看详情/.test(s.overview);
-  if(!hasReal){
+  if(!realOverview){
     if(isBgm)fetchBgmSummary(rawId,ov,id);
     else fetchMikanSummary(rawId,ov,id);
   }
@@ -1970,6 +1992,135 @@ async function fetchMikanSummary(mid,ovEl,modalId){
     if(ovEl)ovEl.textContent=intro;
   }else if(ovEl){ovEl.innerHTML='<span style="color:var(--mut)">暂无简介，可点下方按钮查看详情。</span>';}
 }
+/* ================= 动漫 TMDB 批量刮削（封面 / 简介 / IMDb 编号） ================= */
+const ANIME_SCRAPE_TTL=30*24*3600*1000;    // 成功记录缓存 30 天
+const ANIME_SCRAPE_MISS_TTL=7*24*3600*1000; // 未匹配记录缓存 7 天
+function getAnimeScrape(key){
+  const r=state.animeScrape[key];
+  if(!r)return null;
+  const ttl=r.miss?ANIME_SCRAPE_MISS_TTL:ANIME_SCRAPE_TTL;
+  if(Date.now()-(r.ts||0)>ttl){delete state.animeScrape[key];return null;}
+  return r;
+}
+function normAnimeTitle(s){
+  return String(s||"").toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu,"")
+    .replace(/第[0-9一二三四五六七八九十]+季/g,"")
+    .replace(/season\d+/g,"")
+    .replace(/第[0-9]+部分/g,"");
+}
+function animeTitleScore(a,b){
+  if(!a||!b)return 0;
+  if(a===b)return 100;
+  if(a.length>=4&&b.length>=4&&(a.includes(b)||b.includes(a)))return 60;
+  const sa=new Set(a),sb=new Set(b);let inter=0;
+  sa.forEach(c=>{if(sb.has(c))inter++;});
+  const jac=inter/(sa.size+sb.size-inter||1);
+  return Math.round(jac*30);
+}
+function matchTmdbAnime(title,orig,year,results){
+  if(!results||!results.length)return null;
+  const nt=normAnimeTitle(title),no=normAnimeTitle(orig);
+  const y=parseInt(String(year||"").slice(0,4),10)||0;
+  let best=null,bestScore=0;
+  results.forEach(t=>{
+    const tn=normAnimeTitle(t.title),to=normAnimeTitle(t.orig);
+    let score=Math.max(animeTitleScore(nt,tn),animeTitleScore(nt,to),no?animeTitleScore(no,tn):0,no?animeTitleScore(no,to):0);
+    if((t.genreIds||[]).includes(16))score+=15; // 动画类型优先
+    const ty=parseInt(String(t.firstAir||"").slice(0,4),10)||0;
+    if(y&&ty){const d=Math.abs(y-ty);if(d<=1)score+=10;else if(d<=3)score+=5;}
+    if(t.poster)score+=5;
+    if(t.rating)score+=Math.min(t.rating,10)*0.5;
+    if(score>bestScore){bestScore=score;best=t;}
+  });
+  return bestScore>=40?best:null;
+}
+function collectAnimeScrapeTargets(){
+  const out=[],seen=new Set();
+  const push=(key,title,orig,year)=>{
+    title=String(title||"").trim();
+    if(!title||seen.has(key))return;
+    seen.add(key);out.push({key,title,orig:orig||"",year:year||""});
+  };
+  (state.bgmCalendar||[]).forEach(g=>(g.items||[]).forEach(it=>{
+    push("bgm-"+it.id,it.name_cn||it.name,it.name||"",it.air_date||"");
+  }));
+  (state.mikanFeed||[]).forEach(it=>{
+    push("mikan-"+it.id,it.title,"",it.date||"");
+  });
+  BUILTIN_VIP_SCHEDULE.forEach(it=>push("vip-builtin-"+it.title,it.title,"",""));
+  (Array.isArray(state.vipSchedule)?state.vipSchedule:[]).forEach(it=>push("vip-"+(it.id||it.title),it.title,"",""));
+  return out;
+}
+async function scrapeOneAnime(t){
+  const exist=getAnimeScrape(t.key);
+  if(exist&&!exist.miss)return {skipped:true};
+  let results=[];
+  try{results=await tmdbSearch(t.title);}catch(e){return {error:e.message};}
+  let best=matchTmdbAnime(t.title,t.orig,t.year,results);
+  if(!best&&t.orig&&normAnimeTitle(t.orig)!==normAnimeTitle(t.title)){
+    try{const r2=await tmdbSearch(t.orig);best=matchTmdbAnime(t.orig,"",t.year,r2);}catch(e){}
+  }
+  if(!best){state.animeScrape[t.key]={miss:1,ts:Date.now()};return {miss:true};}
+  let imdbId="";
+  try{
+    const er=await fetch(tmdbUrl("/tv/"+best.tmdbId+"/external_ids",{}),{headers:{"Accept":"application/json"}});
+    if(er.ok){const ej=await er.json();imdbId=ej.imdb_id||"";}
+  }catch(e){}
+  state.animeScrape[t.key]={
+    tmdbId:best.tmdbId,imdbId,title:best.title,poster:best.poster||null,
+    overview:best.overview||"",rating:best.rating||0,year:best.firstAir||"",
+    matched:1,ts:Date.now()
+  };
+  return {ok:true};
+}
+async function scrapeAllAnime(force){
+  if(state.scraping)return;
+  if(!state.settings.tmdbKey){toast("请先在「设置」页填写 TMDB Key","err");return;}
+  try{ if(!state.bgmCalendar) await loadBgmCalendar(); }catch(e){}
+  try{ if(!state.mikanFeed.length) await loadMikanUpdates(); }catch(e){}
+  const targets=collectAnimeScrapeTargets();
+  if(!targets.length){toast("暂无可刮削的动漫，请先等待日历加载","err");return;}
+  const todo=force?targets:targets.filter(t=>!getAnimeScrape(t.key));
+  if(!todo.length){toast("日历动漫已全部刮削过；如需重刮可在控制台调用 scrapeAllAnime(true)","ok");return;}
+  state.scraping=true;
+  const btn=$("#scrapeAnimeBtn");const oldLabel=btn?btn.textContent:"";
+  let done=0,ok=0,miss=0,err=0;
+  const setBtn=(txt,dis)=>{if(btn){btn.disabled=!!dis;btn.textContent=txt;}};
+  setBtn("刮削中 0/"+todo.length,true);
+  const CONC=3;let idx=0;
+  const worker=async()=>{
+    while(idx<todo.length){
+      const t=todo[idx++];
+      try{
+        const r=await scrapeOneAnime(t);
+        if(r&&r.ok)ok++;else if(r&&r.miss)miss++;else if(r&&r.error)err++;
+      }catch(e){err++;}
+      done++;
+      if(done%3===0)save("zc_anime_scrape",state.animeScrape);
+      setBtn("刮削中 "+done+"/"+todo.length,true);
+      await new Promise(r=>setTimeout(r,120));
+    }
+  };
+  await Promise.all(Array.from({length:CONC},worker));
+  save("zc_anime_scrape",state.animeScrape);
+  state.scraping=false;
+  setBtn(oldLabel,false);
+  renderCalendar();
+  toast("刮削完成：成功 "+ok+" 部，未匹配 "+miss+" 部"+(err?("，失败 "+err):""),"ok");
+}
+// 刮削封面加载失败时回退到原始封面，再失败显示首字占位
+window.animeCoverError=function(img,fallback){
+  if(!img)return;
+  if(fallback&&!img.dataset.fb){img.dataset.fb="1";img.src=fallback;return;}
+  img.style.display="none";
+  const p=img.parentNode;
+  if(p&&!p.querySelector(".dp-ph")){
+    const s=document.createElement("span");s.className="dp-ph";
+    s.textContent=String(img.dataset.title||"番").replace(/^[\s\[]+|[\s\]]+$/g,"").slice(0,1)||"番";
+    p.appendChild(s);
+  }
+};
 function closeModal(){$("#modalMask").classList.remove("show");}
 $("#modalMask").addEventListener("click",e=>{if(e.target.id==="modalMask")closeModal();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal();});
@@ -2081,6 +2232,7 @@ $("#calTodayBtn").onclick=()=>{
   });
 };
 $("#todayBtn").onclick=()=>{state.cursor=new Date();state.selectedDate=new Date();switchView("calendar");};
+$("#scrapeAnimeBtn").onclick=()=>scrapeAllAnime(false);
 // 日历仅保留周视图，视图切换已移除
 $("#followSearch").addEventListener("input",debounce(e=>{state.followQuery=e.target.value;renderFollowing();},200));
 $("#followGenre").onchange=e=>{state.followGenre=e.target.value;renderFollowing();};
