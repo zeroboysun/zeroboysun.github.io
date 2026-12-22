@@ -760,7 +760,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261223-v55";
+const APP_VERSION="20261223-v56";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -3006,9 +3006,17 @@ function movieCardHtml(m){
     : '<div class="poster-fallback">'+esc((m.title||"影").slice(0,1))+'</div>';
   const rating=m.score?'<span class="rating">★ '+m.score+'</span>':'';
   const dateBadge=m.comingTitle?('<span class="movie-date-badge">'+esc(m.comingTitle)+'</span>'):'';
-  const sub=state.moviesTab==="coming"
-    ? ('<div class="movie-wish">想看 '+Number(m.wish||0).toLocaleString()+' 人</div>')
-    : (m.showInfo?'<div class="movie-show">'+esc(m.showInfo)+'</div>':'<div class="movie-wish">想看 '+Number(m.wish||0).toLocaleString()+' 人</div>');
+  let sub;
+  if(m.wish&&Number(m.wish)>0){
+    sub='<div class="movie-wish">想看 '+Number(m.wish).toLocaleString()+' 人</div>';
+  }else if(m.showInfo){
+    sub='<div class="movie-show">'+esc(m.showInfo)+'</div>';
+  }else{
+    const metaParts=[];
+    if(m.cat)metaParts.push(esc(m.cat));
+    if(m.releaseDate)metaParts.push(esc(m.releaseDate));
+    sub='<div class="movie-wish">'+(metaParts.length?metaParts.join(' · '):(state.moviesTab==="coming"?"即将上映":"正在热映"))+'</div>';
+  }
   const star=m.star?'<div class="movie-star">'+esc(m.star)+'</div>':'';
   return '<div class="show-card" data-movie-id="'+esc(m.id)+'">'
     +'<div class="poster" style="background:linear-gradient(135deg,var(--card2),var(--bg2))">'+poster+rating+dateBadge+'</div>'
