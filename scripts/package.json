@@ -1,0 +1,1 @@
+{"name":"zc-anime-update-mail","version":"1.0.0","private":true,"type":"module","description":"追剧日历 GitHub Actions 自动更新邮件推送","main":"check-updates.mjs","dependencies":{"nodemailer":"^6.9.16"}}
