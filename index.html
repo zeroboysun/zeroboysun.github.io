@@ -678,7 +678,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261222-v38";
+const APP_VERSION="20261222-v39";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -1474,6 +1474,35 @@ function vipTitleBase(title){
   do{prev=t;for(const re of res)t=t.replace(re,"");}while(t!==prev);
   return t.replace(/\s+/g," ").trim();
 }
+// v39：把“带季数/副标题/形态后缀”的长标题拆成多个 TMDB 搜索候选，短主标题优先（实测长 query 常 0 结果）。
+// 例：恶搞之家：地狱欢庆万圣节→恶搞之家；宝可梦动画图鉴 第六季 云岫寻踪→宝可梦动画图鉴；萤火虫的出嫁 迷你动画→萤火虫的出嫁
+function tmdbTitleCandidates(raw){
+  const orig=String(raw||"").trim();
+  const out=[];
+  const push=q=>{q=String(q||"").replace(/\s+/g," ").trim();if(q&&q.length>=2&&!out.includes(q))out.push(q);};
+  if(!orig)return out;
+  // 常见简称/误写 → TMDB 正式名（高置信度，仅在原标题命中特征时追加）
+  const TMDB_TITLE_ALIASES=[[/猫猫的呢喃/,"药屋少女的呢喃"]];
+  for(const [re,canon] of TMDB_TITLE_ALIASES){if(re.test(orig))push(canon);}
+  // 1) 全局去掉“第X季/部/章/话/部分”与 Season/Part/Act N 片段（不限结尾，季数在中间也能去）
+  let t=orig
+    .replace(/\s*第?[0-9一二三四五六七八九十百零]+(?:部分|部|季|章|话|幕)/g," ")
+    .replace(/\s*Season\s*\d+[^:：\-—]* /gi," ")
+    .replace(/\s*Part\s*\d+[^:：\-—]* /gi," ")
+    .replace(/\s*Act\s*\d+[^:：\-—]* /gi," ");
+  // 2) 去尾部形态/类型后缀（迷你动画、特别篇、剧场版、OVA 等）
+  t=t.replace(/[\s\-_·:：]*?(迷你动画|迷你剧|特别篇|剧场版|动画电影|OVA|OAD|番外篇?|短片|动画版|TV动画|完整版|剪辑版|总集篇)\s*$/i," ");
+  t=t.replace(/\s+/g," ").trim();
+  // 3) 候选：冒号/破折号前主标题 → 空格第一段 → 清洗后整串 → 去结尾裸数字 → 原标题兜底
+  const hasSep=/[:：—–\-·]/.test(orig);
+  if(hasSep)push(orig.split(/[:：—–\-·]/)[0]);
+  const seg=t.split(/\s+/).filter(Boolean);
+  if(seg.length>1)push(seg[0]);
+  push(t);
+  push(orig.replace(/[\s\-_·:：]*\d+\s*$/,""));
+  push(orig);
+  return out;
+}
 // 会员卡是国漫，候选打分保留动画类型（不像真人剧排除 genre 16）；精确同名/原名优先、CN 优先、有海报优先
 function pickVipTmdbCandidate(results,title){
   if(!Array.isArray(results)||!results.length)return null;
@@ -1512,7 +1541,8 @@ async function resolveVipCoverTmdb(it){
   if(!it)return "";
   const title=String(it.title||"");
   if(!title)return "";
-  if(Object.prototype.hasOwnProperty.call(vipTmdbCoverCache,title))return vipTmdbCoverCache[title];
+  // v39：仅“成功结果”短路；旧版长标题搜索失败写入的空串不短路，用增强候选重试
+  if(Object.prototype.hasOwnProperty.call(vipTmdbCoverCache,title)&&vipTmdbCoverCache[title])return vipTmdbCoverCache[title];
   let url="";
   let gotResponse=false; // 至少一次 HTTP 成功响应（区别于全网络/超时/401 异常）
   try{
@@ -1521,12 +1551,9 @@ async function resolveVipCoverTmdb(it){
       if(d){gotResponse=true;if(d.poster_path)url="https://images.tmdb.org/t/p/w500"+d.poster_path;}
     }
     if(!url){
-      // 搜索词候选：去“第X季/Season X” → 去结尾裸季数（牧神记5→牧神记）→ 原标题；TV→电影回退
-      const qs=[];
+      // v39：统一多候选清洗（去中间季数/冒号副标题/迷你动画后缀/空格主标题），短主标题优先；TV→电影回退
+      const qs=tmdbTitleCandidates(title);
       const pushQ=q=>{q=String(q||"").trim();if(q&&!qs.includes(q))qs.push(q);};
-      pushQ(vipTitleBase(title));
-      pushQ(String(title||"").replace(/[\s\-_·:：]*\d+\s*$/,""));
-      pushQ(title);
       outer:
       for(const q of qs){
         for(const path of ["/search/tv","/search/movie"]){
@@ -1549,16 +1576,14 @@ const animeTmdbInfoCache=load("zc_anime_tmdb_info_cache",{});
 async function resolveAnimeTmdbInfo(title){
   title=String(title||"").trim();
   if(!title)return null;
-  if(Object.prototype.hasOwnProperty.call(animeTmdbInfoCache,title)){
-    const c=animeTmdbInfoCache[title];return c||null;
+  // v39：仅成功缓存短路；旧失败空串放行，用增强候选重新匹配
+  if(Object.prototype.hasOwnProperty.call(animeTmdbInfoCache,title)&&animeTmdbInfoCache[title]){
+    return animeTmdbInfoCache[title];
   }
   let info=null;
   try{
-    const qs=[];
+    const qs=tmdbTitleCandidates(title);
     const pushQ=q=>{q=String(q||"").trim();if(q&&!qs.includes(q))qs.push(q);};
-    pushQ(vipTitleBase(title));
-    pushQ(String(title).replace(/[\s\-_·:：]*\d+\s*$/,""));
-    pushQ(title);
     outer:
     for(const q of qs){
       for(const path of ["/search/tv","/search/movie"]){
@@ -1825,7 +1850,7 @@ function hydrateAnimeTmdbCovers(box){
   }).catch(()=>{box.dataset.animeHydrateBusy="0";});
 }
 function hydrateMissingTvCovers(box){
-  if(!box||!state.settings.tmdbKey)return;
+  if(!box)return; // v39：不再强制用户 Key，手机未配 Key 时走 resolveVipCoverTmdb 内置兜底
   const tasks=[];
   $$("#dayDetail .dp-card[data-show^='tmdb-']",box).forEach(card=>{
     const key=card.getAttribute("data-show")||"";
@@ -1846,7 +1871,10 @@ function hydrateMissingTvCovers(box){
     while(idx<tasks.length){
       const t=tasks[idx++];
       try{
-        const url=await fetchTvCoverByTitle(t.title,t.region);
+        // v39：优先内置兜底 Key + 增强标题清洗（手机未配 Key 也能补）；失败再用用户 Key 的旧链路
+        let url="";
+        try{url=await resolveVipCoverTmdb({title:t.title});}catch(e){url="";}
+        if(!url){try{url=await fetchTvCoverByTitle(t.title,t.region);}catch(e){url="";}}
         if(url){
           const it=(state.tvAutoCache&&Array.isArray(state.tvAutoCache.items)?state.tvAutoCache.items:[]).find(x=>x.id===t.key);
           if(it){it.poster=url;it.posterSource="tmdb-search";save("zc_tv_auto_cache_v6",state.tvAutoCache);}
