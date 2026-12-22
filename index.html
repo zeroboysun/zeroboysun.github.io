@@ -276,6 +276,61 @@ header.top{position:sticky;top:0;z-index:50;background:rgba(13,16,23,.86);backdr
 .search-box input:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(255,94,126,.15)}
 .search-box .ico{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--mut)}
 .select{padding:10px 12px;border-radius:11px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:13.5px;outline:none}
+.tab .nav-ico{width:15px;height:15px;vertical-align:-2px;margin-right:4px;flex:0 0 auto}
+/* ===== 排行榜 ===== */
+.rank-hero{position:relative;overflow:hidden;border-radius:18px;border:1px solid rgba(255,154,60,.28);background:linear-gradient(135deg,rgba(255,94,126,.18),rgba(91,140,255,.14) 55%,rgba(251,191,36,.12));padding:20px 22px;box-shadow:var(--shadow)}
+.rank-hero::before{content:"";position:absolute;right:-60px;top:-80px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,rgba(255,154,60,.28),transparent 70%);pointer-events:none}
+.rank-hero-inner{position:relative;display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:space-between}
+.rank-hero-title{display:flex;align-items:center;gap:14px;min-width:0}
+.rank-trophy{flex:0 0 auto;width:48px;height:48px;border-radius:14px;display:grid;place-items:center;font-size:24px;background:linear-gradient(135deg,var(--pri),var(--pri2));box-shadow:0 8px 22px rgba(255,94,126,.4);animation:rankFloat 3.2s ease-in-out infinite}
+@keyframes rankFloat{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-4px) rotate(3deg)}}
+.rank-hero-title h2{font-size:21px;font-weight:900;letter-spacing:.5px;background:linear-gradient(90deg,#fff,#ffd9a8);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+.rank-hero-title p{font-size:12.5px;color:var(--sub);margin-top:3px}
+.rank-tabs{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 12px}
+.rank-tab{display:inline-flex;align-items:center;gap:7px;padding:10px 22px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--sub);font-size:14px;font-weight:700;transition:.18s;font-family:inherit}
+.rank-tab:hover{color:var(--txt);border-color:var(--pri);transform:translateY(-1px)}
+.rank-tab.on{background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;border-color:transparent;box-shadow:0 6px 18px rgba(255,94,126,.34)}
+.rank-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:12.5px;color:var(--mut);margin:2px 2px 14px}
+.rank-meta .rank-dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green)}
+.rank-meta .rank-spacer{margin-left:auto}
+.rank-list{display:flex;flex-direction:column;gap:10px}
+.rank-row{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;cursor:pointer;transition:.16s;position:relative;overflow:hidden}
+.rank-row:hover{transform:translateY(-2px);border-color:var(--pri);box-shadow:var(--shadow)}
+.rank-row.top{background:linear-gradient(135deg,rgba(255,154,60,.10),var(--card) 42%);border-color:rgba(251,191,36,.30)}
+.rank-row.top::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:linear-gradient(180deg,var(--gold),var(--pri2))}
+.rank-no{flex:0 0 32px;width:32px;text-align:center;font-size:20px;font-weight:900;font-style:italic;color:var(--mut)}
+.rank-row.top .rank-no{width:42px;height:42px;flex-basis:42px;border-radius:12px;display:grid;place-items:center;font-size:18px;font-style:normal;color:#241a05;box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.rank-row.top.r1 .rank-no{background:linear-gradient(135deg,#ffe89a,#f5b301)}
+.rank-row.top.r2 .rank-no{background:linear-gradient(135deg,#f1f5fb,#9fb0c7)}
+.rank-row.top.r3 .rank-no{background:linear-gradient(135deg,#f3c08a,#b5651d);color:#fff}
+.rank-poster{flex:0 0 auto;width:54px;height:76px;border-radius:9px;object-fit:cover;background:var(--card2);border:1px solid var(--line)}
+.rank-row.top .rank-poster{width:64px;height:90px}
+.rank-info{flex:1;min-width:0}
+.rank-name{font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rank-orig{font-size:11.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+.rank-stats{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:6px 0 4px}
+.rank-stat{font-size:11.5px;padding:2px 9px;border-radius:999px;background:var(--card2);border:1px solid var(--line);color:var(--sub);white-space:nowrap}
+.rank-stat.hot{color:var(--pri2);border-color:rgba(255,154,60,.35);background:rgba(255,154,60,.10);font-weight:700}
+.rank-stat.rate{color:var(--gold);border-color:rgba(251,191,36,.32);background:rgba(251,191,36,.09);font-weight:700}
+.rank-desc{font-size:12px;color:var(--sub);line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.rank-go{flex:0 0 auto;color:var(--mut);font-size:18px;transition:.15s}
+.rank-row:hover .rank-go{color:var(--pri);transform:translateX(3px)}
+.rank-skeleton{display:flex;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.sk{background:linear-gradient(90deg,var(--card2) 25%,rgba(255,255,255,.07) 37%,var(--card2) 63%);background-size:400% 100%;animation:rankShimmer 1.3s ease infinite;border-radius:8px}
+@keyframes rankShimmer{0%{background-position:100% 0}100%{background-position:0 0}}
+.sk-poster{width:54px;height:76px;flex:0 0 auto}
+.sk-lines{flex:1;display:flex;flex-direction:column;gap:9px}
+.sk-line{height:13px;border-radius:6px}
+.rank-state{text-align:center;padding:54px 20px;color:var(--sub);background:var(--card);border:1px dashed var(--line);border-radius:16px}
+.rank-state .rs-ico{font-size:38px;margin-bottom:10px}
+.rank-state p{font-size:13.5px;margin-bottom:16px}
+@media(max-width:640px){
+  .rank-hero{padding:16px 16px}.rank-hero-title h2{font-size:18px}.rank-trophy{width:42px;height:42px;font-size:21px}
+  .rank-tab{padding:9px 16px;font-size:13px;flex:1;justify-content:center}
+  .rank-row{gap:11px;padding:9px 11px}.rank-row.top .rank-poster{width:56px;height:79px}.rank-poster{width:48px;height:68px}
+  .rank-row.top .rank-no{width:36px;height:36px;flex-basis:36px;font-size:16px}.rank-no{flex-basis:26px;width:26px;font-size:17px}
+  .rank-desc{display:none}.rank-go{display:none}.rank-name{font-size:14px}
+}
 /* ===== 设置 ===== */
 .settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
 .field{margin-bottom:14px}
@@ -368,6 +423,7 @@ footer.foot a{color:var(--sub)}
       <button class="tab active" data-view="calendar">📅 日历</button>
       <button class="tab" data-view="following">⭐ 我的追剧</button>
       <button class="tab" data-view="discover">🔍 发现</button>
+      <button class="tab" data-view="ranking"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z"/><path d="M7 6H4.5a1.5 1.5 0 0 0-1.5 1.5C3 9.7 4.8 11 7 11M17 6h2.5A1.5 1.5 0 0 1 21 7.5C21 9.7 19.2 11 17 11"/></svg>排行榜</button>
       <button class="tab" data-view="settings">⚙️ 设置</button>
     </nav>
     <div class="nav-right">
@@ -475,6 +531,29 @@ footer.foot a{color:var(--sub)}
     <div class="load-more-wrap" id="loadMoreWrap" style="display:none">
       <button class="btn" id="loadMoreBtn" type="button">加载更多</button>
     </div>
+  </section>
+
+  <!-- ============ 排行榜 ============ -->
+  <section class="view" id="view-ranking">
+    <div class="rank-hero">
+      <div class="rank-hero-inner">
+        <div class="rank-hero-title">
+          <span class="rank-trophy">🏆</span>
+          <div>
+            <h2>本周播放量排行榜</h2>
+            <p>国漫 · 日漫 · Netflix 真人剧 ｜ 按 TMDB 本周热度排序，点击卡片查看详情并加入追剧</p>
+          </div>
+        </div>
+        <button class="btn sm primary" id="rankRefreshBtn" type="button">↻ 刷新榜单</button>
+      </div>
+    </div>
+    <div class="rank-tabs" id="rankTabs">
+      <button class="rank-tab on" data-rank="guoman" type="button">🇨🇳 国漫排行</button>
+      <button class="rank-tab" data-rank="riman" type="button">🇯🇵 日漫排行</button>
+      <button class="rank-tab" data-rank="netflix" type="button">🎬 Netflix真人剧</button>
+    </div>
+    <div class="rank-meta" id="rankMeta"></div>
+    <div class="rank-list" id="rankList"></div>
   </section>
 
   <!-- ============ 设置 ============ -->
@@ -594,7 +673,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261222-v35";
+const APP_VERSION="20261222-v36";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -656,6 +735,7 @@ const state={
   tvAutoCache:load("zc_tv_auto_cache_v6",{fetchedAt:0,items:[]}), // 大陆/韩/美电视剧自动更新源 {fetchedAt,items:[{id,tvRegion,airDate,epLabel,kind,...}]}
   tvLoading:false, tvFailAt:0,
   animeScrape:load("zc_anime_scrape",{}), // 动漫 TMDB 刮削缓存 {bgm-xx/mikan-xx/vip-xx:{tmdbId,imdbId,poster,overview,rating,ts,miss}}
+  rankTab:"guoman", rankCache:load("zc_rank_cache_v1",{}), rankLoading:false, rankFail:false, rankLoadedAt:0,
   scraping:false
 };
 // 清理早期残留的非法 TMDB 关注 key（如 tmdb-t1），避免详情请求 404
@@ -2598,6 +2678,128 @@ function renderDiscover(){
     if(btn){btn.disabled=state.discoverLoading;btn.textContent=state.discoverLoading?"加载中…":"加载更多";}
   }
 }
+/* ================= 排行榜（国漫 / 日漫 / Netflix真人剧） ================= */
+const RANK_CATS=[
+  {key:"guoman",label:"国漫排行",icon:"🇨🇳",params:{with_genres:"16",with_origin_country:"CN",sort_by:"popularity.desc"}},
+  {key:"riman",label:"日漫排行",icon:"🇯🇵",params:{with_genres:"16",with_origin_country:"JP",sort_by:"popularity.desc"}},
+  {key:"netflix",label:"Netflix真人剧",icon:"🎬",params:{with_watch_providers:"8",watch_region:"US",without_genres:"16",sort_by:"popularity.desc"}}
+];
+const RANK_TTL=3600*1000; // 榜单缓存 1 小时
+function rankCat(key){return RANK_CATS.find(c=>c.key===key)||RANK_CATS[0];}
+function rankCacheGet(key){const c=state.rankCache&&state.rankCache[key];return (c&&Array.isArray(c.items)&&c.items.length)?c:null;}
+function rankCacheSet(key,items){state.rankCache=state.rankCache||{};state.rankCache[key]={ts:Date.now(),items};save("zc_rank_cache_v1",state.rankCache);}
+function rankFmtTime(ts){const d=new Date(ts);const p=n=>String(n).padStart(2,"0");return (d.getMonth()+1)+"-"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes());}
+function rankMapItem(t,catKey){
+  return {
+    tmdbId:t.id,
+    title:t.name||t.original_name||"未命名",
+    orig:t.original_name||"",
+    poster:t.poster_path?("https://images.tmdb.org/t/p/w342"+t.poster_path):null,
+    rating:t.vote_average?Math.round(t.vote_average*10)/10:0,
+    popularity:Math.round(t.popularity||0),
+    year:(t.first_air_date||"").slice(0,4),
+    overview:t.overview||"暂无简介。",
+    genreIds:t.genre_ids||[],
+    origin:t.origin_country||[],
+    status:t.first_air_date?"连载中":"未开播",
+    cat:catKey
+  };
+}
+async function fetchRankList(key){
+  const cat=rankCat(key);
+  const d=await vipTmdbGet("/discover/tv",Object.assign({page:1,include_adult:false},cat.params));
+  const items=(d.results||[]).slice(0,20).map(t=>rankMapItem(t,key));
+  if(!items.length)throw new Error("EMPTY_RANK");
+  rankCacheSet(key,items);
+  return items;
+}
+async function loadRank(key,opts){
+  opts=opts||{};
+  state.rankTab=key;
+  const cached=rankCacheGet(key);
+  const needFetch=!!opts.force||!cached||(Date.now()-cached.ts>=RANK_TTL);
+  if(cached){state.rankFail=false;state.rankLoadedAt=cached.ts;state.rankLoading=needFetch;renderRanking();}
+  else{state.rankLoading=true;state.rankFail=false;renderRanking();}
+  if(!needFetch)return;
+  try{
+    await fetchRankList(key);
+    state.rankLoadedAt=Date.now();state.rankFail=false;
+  }catch(e){
+    if(!cached)state.rankFail=true; // 无缓存才显示失败态；有旧缓存则静默保留
+  }finally{
+    state.rankLoading=false;renderRanking();
+  }
+}
+function rankRowHtml(it,i){
+  const top=i<3;
+  const poster=it.poster
+    ? '<img class="rank-poster" src="'+it.poster+'" loading="lazy" alt="" onerror="this.style.visibility=\'hidden\'">'
+    : '<div class="rank-poster" style="display:grid;place-items:center;color:var(--mut);font-size:20px;background:linear-gradient(135deg,var(--card2),var(--bg2))">'+esc((it.title||"?").slice(0,1))+'</div>';
+  const stats=[];
+  if(it.rating)stats.push('<span class="rank-stat rate">★ '+it.rating+'</span>');
+  stats.push('<span class="rank-stat hot">🔥 热度 '+it.popularity+'</span>');
+  if(it.year)stats.push('<span class="rank-stat">'+it.year+'</span>');
+  return '<div class="rank-row '+(top?("top r"+(i+1)):"")+'" data-rank-id="'+it.tmdbId+'">'
+    +'<div class="rank-no">'+(i+1)+'</div>'+poster
+    +'<div class="rank-info"><div class="rank-name">'+esc(it.title)+'</div>'
+    +(it.orig&&it.orig!==it.title?'<div class="rank-orig">'+esc(it.orig)+'</div>':'')
+    +'<div class="rank-stats">'+stats.join("")+'</div>'
+    +'<div class="rank-desc">'+esc(it.overview||"")+'</div></div>'
+    +'<div class="rank-go">›</div></div>';
+}
+function renderRanking(){
+  const list=$("#rankList");if(!list)return;
+  const key=state.rankTab||"guoman";
+  const cat=rankCat(key);
+  $$("#rankTabs .rank-tab").forEach(b=>b.classList.toggle("on",b.dataset.rank===key));
+  const cached=rankCacheGet(key);
+  const meta=$("#rankMeta");
+  if(meta){
+    let html='<span class="rank-dot"></span><span>'+cat.icon+' '+cat.label+' · 本周热度 TOP 20（TMDB popularity）</span>';
+    if(state.rankLoading)html+='<span class="rank-spacer" style="color:var(--pri2)">⏳ 正在更新…</span>';
+    else if(cached)html+='<span class="rank-spacer">更新于 '+rankFmtTime(cached.ts)+'</span>';
+    else if(state.rankFail)html+='<span class="rank-spacer" style="color:var(--red)">加载失败</span>';
+    meta.innerHTML=html;
+  }
+  if(state.rankLoading&&!cached){
+    list.innerHTML=Array.from({length:7},()=>'<div class="rank-skeleton"><div class="sk sk-poster"></div><div class="sk-lines"><div class="sk-line" style="width:55%"></div><div class="sk-line" style="width:82%"></div><div class="sk-line" style="width:38%"></div></div></div>').join("");
+    return;
+  }
+  if(state.rankFail&&!cached){
+    list.innerHTML='<div class="rank-state"><div class="rs-ico">📡</div><p>榜单加载失败，可能是网络或 TMDB 访问问题<br>请检查网络后重试（已内置公开 Key 兜底）</p><button class="btn primary" id="rankRetryBtn" type="button">↻ 重新加载</button></div>';
+    const rb=$("#rankRetryBtn");if(rb)rb.onclick=()=>loadRank(key,{force:true});
+    return;
+  }
+  const items=cached?cached.items:[];
+  if(!items.length){
+    list.innerHTML='<div class="rank-state"><div class="rs-ico">🗂️</div><p>该分类暂无榜单数据</p><button class="btn primary" id="rankRetryBtn" type="button">↻ 刷新榜单</button></div>';
+    const rb=$("#rankRetryBtn");if(rb)rb.onclick=()=>loadRank(key,{force:true});
+    return;
+  }
+  list.innerHTML=items.map(rankRowHtml).join("");
+}
+function openRankItem(tmdbId){
+  const key=state.rankTab||"guoman";
+  const cached=rankCacheGet(key);
+  const it=cached&&cached.items.find(x=>String(x.tmdbId)===String(tmdbId));
+  if(!it){toast("榜单条目已过期，请刷新榜单");return;}
+  const show={
+    id:"tmdb-"+it.tmdbId, tmdbId:it.tmdbId, title:it.title, orig:it.orig,
+    genre:(typeof genreFromIds==="function"&&genreFromIds(it.genreIds))||"剧集",
+    genreIds:it.genreIds||[],
+    region:(typeof regionFromCountries==="function"&&regionFromCountries(it.origin))||"",
+    status:it.status||"连载中", rating:it.rating,
+    network:key==="netflix"?"Netflix":"TMDB",
+    poster:it.poster, overview:it.overview,
+    firstAir:it.year?it.year+"-01-01":"", source:"tmdb"
+  };
+  mergeTmdbCache(show.id,show);
+  openShow(show.id);
+}
+$$("#rankTabs .rank-tab").forEach(b=>b.addEventListener("click",()=>{const k=b.dataset.rank;if(k&&k!==state.rankTab)loadRank(k);}));
+const rankRefreshBtn=$("#rankRefreshBtn");if(rankRefreshBtn)rankRefreshBtn.addEventListener("click",()=>loadRank(state.rankTab||"guoman",{force:true}));
+const rankListEl=$("#rankList");if(rankListEl)rankListEl.addEventListener("click",e=>{const row=e.target.closest("[data-rank-id]");if(row)openRankItem(row.dataset.rankId);});
+
 function bindCardEvents(root){
   $$("[data-show]",root).forEach(card=>{
     card.addEventListener("click",e=>{
@@ -3207,6 +3409,7 @@ function switchView(v){
   if(v==="calendar")renderCalendar();
   if(v==="following")renderFollowing();
   if(v==="discover")renderDiscover();
+  if(v==="ranking")loadRank(state.rankTab||"guoman");
   if(v==="settings")renderSettings();
 }
 $$(".tab").forEach(t=>t.addEventListener("click",()=>switchView(t.dataset.view)));
