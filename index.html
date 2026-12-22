@@ -755,7 +755,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261222-v53";
+const APP_VERSION="20261222-v54";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -1781,6 +1781,7 @@ function backfillAnimeGridPoster(cardKey,url,title){
   }catch(e){}
 }
 // 动漫弹窗打开时自动补 TMDB/IMDb 简介：写入刮削缓存（弹窗重渲染后显示简介/IMDb 按钮/海报）；失败返回 false 由调用方回退 Bangumi/蜜柑
+const _animeOverviewRerendered=new Set(); // v54：同一弹窗 id 只允许 TMDB 补全后重渲染一次，杜绝无限递归
 async function ensureAnimeTmdbOverview(modalId,title,ovEl){
   try{
     const info=await resolveAnimeTmdbInfo(title);
@@ -1799,7 +1800,11 @@ async function ensureAnimeTmdbOverview(modalId,title,ovEl){
     save("zc_anime_scrape",state.animeScrape);
     backfillAnimeGridPoster(modalId,info.poster,title); // 即时回填网格卡片，关弹窗即见封面
     if(_openModalId===modalId&&$("#modalMask").classList.contains("show")){
-      openAnimeModal(modalId); // 重渲染以展示简介、IMDb 按钮与海报；此时 sc.overview 已存在，不会重复请求
+      // v54：仅当本次弹窗尚未因 TMDB 简介重渲染过时才重渲染；否则只就地更新简介，避免 openAnimeModal→ensure→openAnimeModal 死循环
+      if(!_animeOverviewRerendered.has(modalId)){
+        _animeOverviewRerendered.add(modalId);
+        openAnimeModal(modalId); // 重渲染以展示简介、IMDb 按钮与海报
+      }else if(ovEl){ovEl.textContent=info.overview;}
     }else if(ovEl){ovEl.textContent=info.overview;}
     return true;
   }catch(e){return false;}
@@ -3245,6 +3250,7 @@ function findMikanItem(mid){
 }
 function openAnimeModal(id){
   _openModalId=id;
+  if(typeof _animeOverviewRerendered!=="undefined")_animeOverviewRerendered.delete(id); // v54：每次打开重置补全重渲染锁
   const isBgm=id.startsWith("bgm-");
   const rawId=id.replace(isBgm?"bgm-":"mikan-","");
   let s=getShow(id);
@@ -3534,7 +3540,15 @@ function bundledAnimeByTitle(title){
   return bestScore>=0.8?best:null;
 }
 function getAnimeScrape(key,title){
-  // v41：同源内置缓存（封面 dataURL + 简介），手机免代理、不依赖本地缓存
+  // v54：本地刮削/用户缓存（含 TMDB 补全的简介、海报、IMDb）优先于内置缓存，
+  // 否则内置空简介会遮蔽已补全内容，导致弹窗反复补全→重渲染的无限循环（点封面卡死）
+  const r=state.animeScrape[key];
+  if(r){
+    const ttl=r.miss?ANIME_SCRAPE_MISS_TTL:ANIME_SCRAPE_TTL;
+    if(Date.now()-(r.ts||0)<=ttl)return r;
+    delete state.animeScrape[key];
+  }
+  // v41：同源内置缓存（封面 dataURL + 简介），手机免代理、不依赖本地缓存，仅作兜底
   const B=window.ZC_BUNDLED_ANIME;
   if(B){
     let b=B[key];
@@ -3544,11 +3558,7 @@ function getAnimeScrape(key,title){
         bgmId:b.bgm||0,tmdbId:b.tmdb||0,imdbId:b.imdb||"",matched:1,ts:Date.now(),_bundled:1};
     }
   }
-  const r=state.animeScrape[key];
-  if(!r)return null;
-  const ttl=r.miss?ANIME_SCRAPE_MISS_TTL:ANIME_SCRAPE_TTL;
-  if(Date.now()-(r.ts||0)>ttl){delete state.animeScrape[key];return null;}
-  return r;
+  return null;
 }
 function normAnimeTitle(s){
   return String(s||"").toLowerCase()
