@@ -389,6 +389,14 @@ header.top{position:sticky;top:0;z-index:50;background:rgba(13,16,23,.86);backdr
 #view-settings > .panel{margin-top:18px;padding:20px 22px}
 @media(max-width:980px){#view-settings .settings-grid{columns:1}#view-settings .form-grid-4{grid-template-columns:repeat(2,minmax(0,1fr))}#view-settings .stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:640px){#view-settings .panel{padding:18px 16px}#view-settings .page-head h2{font-size:21px}#view-settings .form-grid-4,#view-settings .form-grid-2{grid-template-columns:1fr}#view-settings .stat-grid{grid-template-columns:1fr}#view-settings .stat-grid .kv{flex-direction:row;align-items:center;justify-content:space-between}#view-settings .stat-grid .kv .v{font-size:15px}}
+/* ===== 电影上映（国内院线） ===== */
+.movie-date-badge{position:absolute;left:8px;bottom:8px;z-index:2;background:rgba(0,0,0,.68);backdrop-filter:blur(4px);color:#ffd45e;font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:8px;white-space:nowrap}
+.movie-wish{font-size:12px;color:var(--pri2);font-weight:800}
+.movie-show{font-size:12px;color:var(--sub);line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.movie-star{font-size:12px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.movie-empty{grid-column:1/-1;text-align:center;padding:48px 16px;color:var(--mut)}
+.movie-empty .rs-ico{font-size:40px;margin-bottom:12px}
+.movie-empty .btn{margin-top:14px}
 /* ===== 弹窗 ===== */
 .modal-mask{position:fixed;inset:0;background:rgba(5,8,14,.72);backdrop-filter:blur(4px);z-index:100;display:none;align-items:flex-start;justify-content:center;padding:40px 16px;overflow-y:auto}
 .modal-mask.show{display:flex;animation:fade .2s}
@@ -472,6 +480,7 @@ footer.foot a{color:var(--sub)}
       <button class="tab" data-view="following">⭐ 我的追剧</button>
       <button class="tab" data-view="discover">🔍 发现</button>
       <button class="tab" data-view="ranking"><svg class="nav-ico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 3.5h10a.8.8 0 0 1 .8.8v4.7a5.8 5.8 0 0 1-11.6 0V4.3a.8.8 0 0 1 .8-.8z" fill="currentColor"/><path d="M7 5.6H5.2A2.2 2.2 0 0 0 3 7.8c0 2.1 1.7 3.6 3.8 3.7M17 5.6h1.8a2.2 2.2 0 0 1 2.2 2.2c0 2.1-1.7 3.6-3.8 3.7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="11" y="14.6" width="2" height="2.6" rx=".6" fill="currentColor"/><rect x="8.2" y="17" width="7.6" height="1.9" rx=".95" fill="currentColor"/><rect x="6.8" y="19.3" width="10.4" height="1.9" rx=".95" fill="currentColor"/></svg>排行榜</button>
+      <button class="tab" data-view="movies">🎬 电影上映</button>
       <button class="tab" data-view="settings">⚙️ 设置</button>
     </nav>
     <div class="nav-right">
@@ -603,6 +612,28 @@ footer.foot a{color:var(--sub)}
     <div class="rank-list" id="rankList"></div>
   </section>
 
+  <!-- ============ 电影上映（国内院线） ============ -->
+  <section class="view" id="view-movies">
+    <div class="rank-hero">
+      <div class="rank-hero-inner">
+        <div class="rank-hero-title">
+          <span class="rank-trophy">🎬</span>
+          <div>
+            <h2>国内院线上映排期</h2>
+            <p>正在热映 · 即将上映 ｜ 猫眼公开数据每日自动更新，点击卡片查看详情</p>
+          </div>
+        </div>
+        <button class="btn sm primary" id="moviesRefreshBtn" type="button">↻ 刷新</button>
+      </div>
+    </div>
+    <div class="rank-tabs" id="moviesTabs">
+      <button class="rank-tab on" data-mtab="now" type="button">🍿 正在热映</button>
+      <button class="rank-tab" data-mtab="coming" type="button">📅 即将上映</button>
+    </div>
+    <div class="rank-meta" id="moviesMeta"></div>
+    <div class="show-grid" id="moviesGrid"></div>
+  </section>
+
   <!-- ============ 设置 ============ -->
   <section class="view" id="view-settings">
     <div class="page-head">
@@ -724,7 +755,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261222-v50";
+const APP_VERSION="20261222-v51";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -787,6 +818,7 @@ const state={
   tvLoading:false, tvFailAt:0,
   animeScrape:load("zc_anime_scrape",{}), // 动漫 TMDB 刮削缓存 {bgm-xx/mikan-xx/vip-xx:{tmdbId,imdbId,poster,overview,rating,ts,miss}}
   rankTab:"guoman", rankCache:load("zc_rank_cache_v1",{}), rankLoading:false, rankFail:false, rankLoadedAt:0,
+  moviesData:load("zc_movies_cache",null), moviesTab:"now", moviesLoading:false, moviesFail:false, moviesLoadedAt:0,
   scraping:false
 };
 // 清理早期残留的非法 TMDB 关注 key（如 tmdb-t1），避免详情请求 404
@@ -2928,6 +2960,106 @@ function openRankItem(tmdbId){
 }
 $$("#rankTabs .rank-tab").forEach(b=>b.addEventListener("click",()=>{const k=b.dataset.rank;if(k&&k!==state.rankTab)loadRank(k);}));
 const rankRefreshBtn=$("#rankRefreshBtn");if(rankRefreshBtn)rankRefreshBtn.addEventListener("click",()=>loadRank(state.rankTab||"guoman",{force:true}));
+
+/* ================= 电影上映（国内院线 · 猫眼静态JSON，Actions 每日更新） ================= */
+const MOVIES_JSON_URL="movies-cn.json";
+function moviesFmtTime(iso){
+  if(!iso)return "";
+  const d=new Date(iso);if(isNaN(d))return "";
+  const p=n=>String(n).padStart(2,"0");
+  return (d.getMonth()+1)+"-"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes());
+}
+async function loadMovies(force){
+  state.moviesLoading=true;state.moviesFail=false;renderMovies();
+  try{
+    const r=await fetch(MOVIES_JSON_URL+(force?"?cb="+Date.now():""),{cache:"no-store"});
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    const j=await r.json();
+    if(!j||(!Array.isArray(j.now)&&!Array.isArray(j.coming)))throw new Error("BAD_JSON");
+    state.moviesData=j;state.moviesLoadedAt=j.fetchedAt||Date.now();
+    save("zc_movies_cache",j);state.moviesFail=false;
+  }catch(e){
+    if(!state.moviesData)state.moviesFail=true; // 无缓存才显示失败态；有旧缓存静默保留
+  }finally{
+    state.moviesLoading=false;renderMovies();
+  }
+}
+function movieCardHtml(m){
+  const poster=m.poster
+    ? '<img src="'+esc(m.poster)+'" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'">'
+    : '<div class="poster-fallback">'+esc((m.title||"影").slice(0,1))+'</div>';
+  const rating=m.score?'<span class="rating">★ '+m.score+'</span>':'';
+  const dateBadge=m.comingTitle?('<span class="movie-date-badge">'+esc(m.comingTitle)+'</span>'):'';
+  const sub=state.moviesTab==="coming"
+    ? ('<div class="movie-wish">想看 '+Number(m.wish||0).toLocaleString()+' 人</div>')
+    : (m.showInfo?'<div class="movie-show">'+esc(m.showInfo)+'</div>':'<div class="movie-wish">想看 '+Number(m.wish||0).toLocaleString()+' 人</div>');
+  const star=m.star?'<div class="movie-star">'+esc(m.star)+'</div>':'';
+  return '<div class="show-card" data-movie-id="'+esc(m.id)+'">'
+    +'<div class="poster" style="background:linear-gradient(135deg,var(--card2),var(--bg2))">'+poster+rating+dateBadge+'</div>'
+    +'<div class="show-body"><div class="title">'+esc(m.title)+'</div>'+sub+star+'</div></div>';
+}
+function renderMovies(){
+  const grid=$("#moviesGrid");if(!grid)return;
+  const tab=state.moviesTab||"now";
+  $$("#moviesTabs .rank-tab").forEach(b=>b.classList.toggle("on",b.dataset.mtab===tab));
+  const meta=$("#moviesMeta");
+  if(meta){
+    let html='<span class="rank-dot"></span><span>'+(tab==="now"?"🍿 正在热映":"📅 即将上映")+' · 猫眼国内院线数据</span>';
+    if(state.moviesLoading)html+='<span class="rank-spacer" style="color:var(--pri2)">⏳ 正在加载…</span>';
+    else if(state.moviesLoadedAt)html+='<span class="rank-spacer">更新于 '+moviesFmtTime(state.moviesLoadedAt)+'</span>';
+    else if(state.moviesFail)html+='<span class="rank-spacer" style="color:var(--red)">加载失败</span>';
+    meta.innerHTML=html;
+  }
+  if(state.moviesLoading&&!state.moviesData){
+    grid.innerHTML=Array.from({length:8},()=>'<div class="rank-skeleton"><div class="sk sk-poster"></div><div class="sk-lines"><div class="sk-line" style="width:55%"></div><div class="sk-line" style="width:82%"></div><div class="sk-line" style="width:38%"></div></div></div>').join("");
+    return;
+  }
+  if(state.moviesFail&&!state.moviesData){
+    grid.innerHTML='<div class="movie-empty"><div class="rs-ico">📡</div><p>电影排期加载失败，可能是网络问题<br>请检查网络后重试（数据由 GitHub Actions 每日更新）</p><button class="btn primary" id="moviesRetryBtn" type="button">↻ 重新加载</button></div>';
+    const rb=$("#moviesRetryBtn");if(rb)rb.onclick=()=>loadMovies(true);
+    return;
+  }
+  const items=(state.moviesData&&state.moviesData[tab])||[];
+  if(!items.length){
+    grid.innerHTML='<div class="movie-empty"><div class="rs-ico">🎬</div><p>暂无'+(tab==="now"?"热映":"即将上映")+'影片数据</p><button class="btn primary" id="moviesRetryBtn" type="button">↻ 刷新</button></div>';
+    const rb=$("#moviesRetryBtn");if(rb)rb.onclick=()=>loadMovies(true);
+    return;
+  }
+  grid.innerHTML=items.map(movieCardHtml).join("");
+}
+function openMovieModal(id){
+  const tab=state.moviesTab||"now";
+  const list=(state.moviesData&&state.moviesData[tab])||[];
+  const m=list.find(x=>String(x.id)===String(id));
+  if(!m){toast("影片信息已过期，请刷新");return;}
+  _openModalId="movie-"+m.id;
+  const heroImg=m.poster||"";
+  const heroBg=heroImg?('style="background-image:url('+heroImg+')"'):'';
+  const heroPh=heroImg?'':'<div class="ph" style="background:linear-gradient(135deg,var(--pri),var(--pri2))">'+esc((m.title||"影").slice(0,1))+'</div>';
+  const chips=[
+    m.score?'<span class="chip" style="color:var(--gold)">★ '+m.score+'</span>':'',
+    m.comingTitle?'<span class="chip" style="color:var(--pri2)">'+esc(m.comingTitle)+'</span>':'',
+    m.releaseDate?'<span class="chip">'+esc(m.releaseDate)+'</span>':'',
+    m.version?'<span class="chip">'+esc(m.version)+'</span>':''
+  ].join("");
+  $("#modalBox").innerHTML=
+    '<div class="modal-hero">'+(heroImg?'<div class="bg" '+heroBg+'></div>':'')+heroPh+
+      '<button class="modal-close" id="modalClose">✕</button>'+
+      '<div class="hero-info"><h3>'+esc(m.title)+'</h3><div class="meta">'+chips+'</div></div></div>'+
+    '<div class="modal-body">'+
+      (m.showInfo?'<div class="kv"><span class="k">放映情况</span><span class="v" style="color:var(--pri2)">'+esc(m.showInfo)+'</span></div>':'')+
+      (m.wish?'<div class="kv"><span class="k">想看人数</span><span class="v">'+Number(m.wish).toLocaleString()+' 人</span></div>':'')+
+      (m.star?'<div class="kv"><span class="k">主演</span><span class="v" style="text-align:right">'+esc(m.star)+'</span></div>':'')+
+      '<p class="overview">数据来自猫眼公开接口，具体排片、票价与购票请以猫眼 / 影院为准。</p>'+
+      '<div class="modal-actions">'+
+        '<a class="btn primary" href="https://maoyan.com/films/'+encodeURIComponent(m.id)+'" target="_blank" rel="noopener">在猫眼查看 / 购票 ↗</a>'+
+      '</div></div>';
+  $("#modalMask").classList.add("show");
+  $("#modalClose").onclick=closeModal;
+}
+$$("#moviesTabs .rank-tab").forEach(b=>b.addEventListener("click",()=>{const k=b.dataset.mtab;if(k&&k!==state.moviesTab){state.moviesTab=k;renderMovies();}}));
+const moviesRefreshBtn=$("#moviesRefreshBtn");if(moviesRefreshBtn)moviesRefreshBtn.addEventListener("click",()=>loadMovies(true));
+$("#moviesGrid").addEventListener("click",e=>{const card=e.target.closest("[data-movie-id]");if(card)openMovieModal(card.dataset.movieId);});
 const rankListEl=$("#rankList");if(rankListEl)rankListEl.addEventListener("click",e=>{const row=e.target.closest("[data-rank-id]");if(row)openRankItem(row.dataset.rankId);});
 
 function bindCardEvents(root){
@@ -3603,6 +3735,7 @@ function switchView(v){
   if(v==="following")renderFollowing();
   if(v==="discover")renderDiscover();
   if(v==="ranking")loadRank(state.rankTab||"guoman");
+  if(v==="movies")loadMovies();
   if(v==="settings")renderSettings();
 }
 $$(".tab").forEach(t=>t.addEventListener("click",()=>switchView(t.dataset.view)));
