@@ -277,7 +277,7 @@ header.top{position:sticky;top:0;z-index:50;background:rgba(13,16,23,.86);backdr
 .search-box .ico{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:var(--mut)}
 .select{padding:10px 12px;border-radius:11px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:13.5px;outline:none}
 .tab .nav-ico{width:17px;height:17px;flex:0 0 auto;color:#f6c453;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35));transition:color .18s,filter .18s}
-.tab.active .nav-ico{color:#fff;filter:drop-shadow(0 1px 1px rgba(0,0,0,.22))}
+.tab.active .nav-ico{color:#ffd45e;filter:drop-shadow(0 1px 1.5px rgba(96,38,0,.72)) drop-shadow(0 0 1px rgba(0,0,0,.35))}
 .tab[data-view="ranking"]:not(.active){background:linear-gradient(135deg,rgba(246,196,83,.13),rgba(255,154,60,.07));box-shadow:inset 0 0 0 1px rgba(246,196,83,.24)}
 .tab[data-view="ranking"]:not(.active):hover{background:linear-gradient(135deg,rgba(246,196,83,.2),rgba(255,154,60,.12));box-shadow:inset 0 0 0 1px rgba(246,196,83,.4)}
 /* ===== 排行榜 ===== */
@@ -678,7 +678,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261222-v37";
+const APP_VERSION="20261222-v38";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
