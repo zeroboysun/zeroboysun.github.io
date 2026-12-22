@@ -679,7 +679,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261222-v47";
+const APP_VERSION="20261222-v48";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -2438,7 +2438,7 @@ function selectDay(k){
 }
 // 日历卡片屏蔽：内置默认名单（线上所有设备立即生效）+ 本机 zc_calendar_hidden 扩展（标题或 {id,title}）
 // v47 起内置名单支持“归一化后子串包含”，关键词命中即屏蔽（覆盖各源长短标题/截断显示名）
-const CALENDAR_HIDDEN_BUILTIN=["vikings versus cannibals","列女战纪","乱世千金","世界计划","罗德岛学院"];
+const CALENDAR_HIDDEN_BUILTIN=["vikings versus cannibals","列女战纪","乱世千金","世界计划","罗德岛学院","黑暗召唤师"];
 let _calendarHiddenCache=null;
 function normHiddenTitle(t){return String(t==null?"":t).toLowerCase().replace(/[\s\u3000:：·•\-_–—,.,!?！？'""\"'()（）\[\]【】/\\|]+/g,"");}
 function getCalendarHiddenExtra(){
