@@ -678,7 +678,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261222-v39";
+const APP_VERSION="20261222-v40";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -1088,7 +1088,8 @@ function vipItemsForDate(date){
   });
   return out;
 }
-const vipCoverCache=load("zc_vip_cover_cache",{});
+// v40：Bangumi 封面缓存升 v2（旧 v1 会把弱网/503 的失败空串永久缓存，导致手机网格一直空块）
+const vipCoverCache=load("zc_vip_cover_cache_v2",{});
 function vipTierLabel(it){
   if(it.tag)return it.tag;
   if(it.platform==="bilibili"){
@@ -1428,30 +1429,63 @@ function vipTitleMatch(target,cand){
   return union>0&&inter/union>=0.6;
 }
 // 手动条目无内置封面时，按剧名走 Bangumi 搜索补海报（CORS 开放、无需 Key），结果缓存本地
-async function resolveVipCover(title){
-  if(Object.prototype.hasOwnProperty.call(vipCoverCache,title))return vipCoverCache[title];
-  try{
-    const r=await fetch("https://api.bgm.tv/search/subject/"+encodeURIComponent(title)+"?type=2&responseGroup=small",{headers:{"Accept":"application/json"}});
-    if(!r.ok)throw new Error("bgm "+r.status);
-    const j=await r.json();
+// v40：Bangumi 搜索核心。多候选标题（去季数/副标题/译名别名）逐个搜；返回 {url,id}；
+// 网络/HTTP 失败返回 null（不写缓存，允许下次重试）；成功但无匹配/无图返回 {url:"",id:0}（缓存空串）
+async function searchBgmCover(title){
+  const raw=String(title||"").trim();
+  if(!raw)return null;
+  const qs=[];
+  const pushQ=q=>{q=String(q||"").trim();if(q&&!qs.includes(q))qs.push(q);};
+  try{tmdbTitleCandidates(raw).forEach(pushQ);}catch(e){}
+  pushQ(raw);
+  let networkFailed=false;
+  for(const q of qs){
+    let r;
+    try{
+      r=await fetch("https://api.bgm.tv/search/subject/"+encodeURIComponent(q)+"?type=2&responseGroup=small&max_results=8",{headers:{"Accept":"application/json"}});
+    }catch(e){networkFailed=true;continue;}
+    if(!r.ok){networkFailed=true;continue;}
+    let j;try{j=await r.json();}catch(e){networkFailed=true;continue;}
     const list=j.list||j.results||[];
-    if(!list.length)throw new Error("empty");
+    if(!list.length)continue;
     let best=null,bestScore=0;
     list.forEach(x=>{
       const names=[x.name_cn,x.name].filter(Boolean);
       names.forEach(nm=>{
-        if(!vipTitleMatch(title,nm))return;
-        const a=vipNormTitle(title),b=vipNormTitle(nm);
-        const score=a===b?100:Math.min(a.length,b.length)/Math.max(a.length,b.length);
+        if(!vipTitleMatch(raw,nm))return;
+        const a=vipNormTitle(raw),b=vipNormTitle(nm);
+        let score=a===b?100:Math.min(a.length,b.length)/Math.max(a.length,b.length);
+        if(x.name_cn)score+=4;                            // 中文名优先
+        if(x.images&&(x.images.large||x.images.common))score+=2; // 有封面优先
+        if(x.type===2)score+=1;                           // 动画条目优先
         if(score>bestScore){bestScore=score;best=x;}
       });
     });
-    if(!best)throw new Error("no-match");
-    const u=best.images&&(best.images.large||best.images.common);
-    const url=u?String(u).replace(/^http:\/\//,"https://"):"";
-    vipCoverCache[title]=url;save("zc_vip_cover_cache",vipCoverCache);
-    return url;
-  }catch(e){vipCoverCache[title]="";save("zc_vip_cover_cache",vipCoverCache);return "";}
+    if(best){
+      const u=best.images&&(best.images.large||best.images.common);
+      const url=u?String(u).replace(/^http:\/\//,"https://"):"";
+      if(url)return {url:url,id:best.id||0};
+    }
+  }
+  return networkFailed?null:{url:"",id:0};
+}
+// v40：带缓存的 Bangumi 解析，返回 {url,id}；缓存命中时 id 未知（0），实时搜索成功才带 id
+async function resolveVipCoverBgm(title){
+  const key=String(title||"");
+  if(!key)return null;
+  if(Object.prototype.hasOwnProperty.call(vipCoverCache,key)){
+    const v=vipCoverCache[key];
+    return v?{url:v,id:0}:{url:"",id:0};
+  }
+  const res=await searchBgmCover(key);
+  if(res&&res.url){vipCoverCache[key]=res.url;save("zc_vip_cover_cache_v2",vipCoverCache);}
+  else if(res&&res.url===""){vipCoverCache[key]="";save("zc_vip_cover_cache_v2",vipCoverCache);}
+  return res;
+}
+// 兼容旧调用：只返回封面 URL 字符串
+async function resolveVipCover(title){
+  const r=await resolveVipCoverBgm(title);
+  return r?r.url:"";
 }
 // ===== 会员卡封面统一 TMDB/IMDb 补全（v32）=====
 // 手机端若未在设置页配置 Key，用内置公开 Key 兜底（用户自定义 Key 优先；该 Key 本就暴露在前端/Git 历史，建议在 TMDB 后台限制 Referer）
@@ -1481,9 +1515,14 @@ function tmdbTitleCandidates(raw){
   const out=[];
   const push=q=>{q=String(q||"").replace(/\s+/g," ").trim();if(q&&q.length>=2&&!out.includes(q))out.push(q);};
   if(!orig)return out;
-  // 常见简称/误写 → TMDB 正式名（高置信度，仅在原标题命中特征时追加）
-  const TMDB_TITLE_ALIASES=[[/猫猫的呢喃/,"药屋少女的呢喃"]];
-  for(const [re,canon] of TMDB_TITLE_ALIASES){if(re.test(orig))push(canon);}
+  // 常见简称/误写/两岸译名 → TMDB 正式名（高置信度，仅在原标题命中特征时追加；值可为字符串或函数(orig)=>数组）
+  const TMDB_TITLE_ALIASES=[
+    [/猫猫的呢喃/,()=>["药屋少女的呢喃"]],
+    [/探险时光|探险活宝/,o=>/支线|Side\s*Quest/i.test(o)?["探险活宝：支线任务","Adventure Time: Side Quests"]:["探险活宝","Adventure Time"]]
+  ];
+  for(const [re,fn] of TMDB_TITLE_ALIASES){
+    if(re.test(orig)){const cs=typeof fn==="function"?fn(orig):[fn];cs.forEach(push);}
+  }
   // 1) 全局去掉“第X季/部/章/话/部分”与 Season/Part/Act N 片段（不限结尾，季数在中间也能去）
   let t=orig
     .replace(/\s*第?[0-9一二三四五六七八九十百零]+(?:部分|部|季|章|话|幕)/g," ")
@@ -1815,15 +1854,16 @@ function hydrateAnimeTmdbCovers(box){
         const tmdbId=cached&&cached.tmdbId?cached.tmdbId:0;
         try{url=await resolveVipCoverTmdb({title:title,tmdbId:tmdbId||undefined});}catch(e){url="";}
       }
-      // 3) TMDB 未收录/失败：回退 Bangumi 搜索封面（免 Key、CORS 开放）
-      if(!url){try{url=await resolveVipCover(title);}catch(e){url="";}}
+      // 3) TMDB 未收录/失败：回退 Bangumi 搜索封面（免 Key、CORS 开放）；v40 同时拿 bgmId 供弹窗简介复用
+      let bgmId=0;
+      if(!url){try{const b=await resolveVipCoverBgm(title);if(b&&b.url){url=b.url;bgmId=b.id||0;}}catch(e){url="";}}
       if(url&&card.isConnected&&poster.isConnected){
         setDpPoster(poster,url,title);
         card.dataset.animeTmdbHydrated="1";
         if(cardKey){
           try{
             const ex=getAnimeScrape(cardKey)||{};
-            state.animeScrape[cardKey]=Object.assign({},ex,{poster:url,matched:1,ts:Date.now()});
+            state.animeScrape[cardKey]=Object.assign({},ex,{poster:url,bgmId:bgmId||ex.bgmId||0,matched:1,ts:Date.now()});
             save("zc_anime_scrape",state.animeScrape);
           }catch(e){}
         }
@@ -3088,7 +3128,14 @@ function openAnimeModal(id){
   const ov=$("#animeOverview");
   if(!realOverview){
     ensureAnimeTmdbOverview(id,s.title,ov).then(ok=>{
-      if(!ok){ if(isBgm)fetchBgmSummary(rawId,ov,id); else fetchMikanSummary(rawId,ov,id); }
+      if(ok)return;
+      if(isBgm){ fetchBgmSummary(rawId,ov,id); return; }
+      // v40：蜜柑等非 bgm 卡，先复用网格刮到的 bgmId，否则按标题搜 Bangumi 补简介；都失败再回退蜜柑代理
+      const sc0=getAnimeScrape(id);
+      if(sc0&&sc0.bgmId){ fetchBgmSummary(sc0.bgmId,ov,id); return; }
+      ensureBgmOverviewByTitle(s.title,ov,id).then(done=>{
+        if(!done)fetchMikanSummary(rawId,ov,id);
+      });
     });
   }
   // 已加入追剧且尚无总集数时自动补全：Bangumi 直连优先；若已刮削到 IMDb/TMDB 编号则并发走 IMDb 匹配（先到先得，不覆盖手动值）
@@ -3098,6 +3145,22 @@ function openAnimeModal(id){
   }
 }
 // Bangumi 详情接口补简介（浏览器侧直连 api.bgm.tv）
+// v40：非 Bangumi 来源卡（蜜柑等）弹窗简介：按标题搜 Bangumi，命中且有中文简介则回填；无简介返回 false 交给蜜柑代理
+async function ensureBgmOverviewByTitle(title,ovEl,modalId){
+  try{
+    const b=await resolveVipCoverBgm(title);
+    if(!b||!b.id)return false;
+    const r=await fetch("https://api.bgm.tv/v0/subjects/"+encodeURIComponent(b.id),{headers:{"Accept":"application/json"}});
+    if(!r.ok)return false;
+    const d=await r.json();
+    const summary=(d.summary||"").trim();
+    if(!summary)return false;
+    if(ovEl)ovEl.textContent=summary;
+    const it=findBgmItem(b.id);
+    if(it){it.summary=summary;if(state.bgmCache["bgm-"+b.id]){state.bgmCache["bgm-"+b.id].overview=summary;save("zc_bgm_cache",state.bgmCache);}}
+    return true;
+  }catch(e){return false;}
+}
 async function fetchBgmSummary(bid,ovEl,modalId){
   try{
     const r=await fetch("https://api.bgm.tv/v0/subjects/"+encodeURIComponent(bid),{headers:{"Accept":"application/json"}});
