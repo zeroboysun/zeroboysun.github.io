@@ -1,0 +1,7 @@
+{
+  "_comment": "无 Supabase 时的兜底订阅名单（仅站长自己/小范围）。配置 SUPABASE_URL 后优先读数据库，本文件仅作备用。",
+  "ownerEmail": "",
+  "subscriptions": [
+    { "email": "your@qq.com", "enabled": true, "titles": [] }
+  ]
+}
