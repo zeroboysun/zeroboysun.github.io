@@ -679,7 +679,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261222-v46";
+const APP_VERSION="20261222-v47";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -2437,7 +2437,8 @@ function selectDay(k){
   }
 }
 // 日历卡片屏蔽：内置默认名单（线上所有设备立即生效）+ 本机 zc_calendar_hidden 扩展（标题或 {id,title}）
-const CALENDAR_HIDDEN_BUILTIN=["vikings versus cannibals"];
+// v47 起内置名单支持“归一化后子串包含”，关键词命中即屏蔽（覆盖各源长短标题/截断显示名）
+const CALENDAR_HIDDEN_BUILTIN=["vikings versus cannibals","列女战纪","乱世千金","世界计划","罗德岛学院"];
 let _calendarHiddenCache=null;
 function normHiddenTitle(t){return String(t==null?"":t).toLowerCase().replace(/[\s\u3000:：·•\-_–—,.,!?！？'""\"'()（）\[\]【】/\\|]+/g,"");}
 function getCalendarHiddenExtra(){
@@ -2482,7 +2483,7 @@ function isCalendarHidden(it){
   const nt=normHiddenTitle(rawTitle);
   const normId=String(it.id==null?"":it.id).replace(/^(bgm|mikan|tmdb|vip)-/,"");
   if(nt){
-    if(CALENDAR_HIDDEN_BUILTIN.some(k=>normHiddenTitle(k)===nt))return true;
+    if(CALENDAR_HIDDEN_BUILTIN.some(k=>{const nk=normHiddenTitle(k);return !!nk&&(nt===nk||nt.indexOf(nk)!==-1);}))return true;
     const extra=getCalendarHiddenExtra();
     for(const h of extra){
       if(h==null)continue;
