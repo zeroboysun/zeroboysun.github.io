@@ -594,7 +594,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261222-v33";
+const APP_VERSION="20261222-v34";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -1373,12 +1373,20 @@ async function resolveVipCover(title){
 const VIP_TMDB_FALLBACK_KEY="b8f01d513e6ec4aadd2b2f4b6e6a0fcb";
 function vipTmdbKey(){return ((state.settings&&state.settings.tmdbKey)||"").trim()||VIP_TMDB_FALLBACK_KEY;}
 const vipTmdbCoverCache=load("zc_vip_tmdb_cover_cache",{});
-// 去掉“第X季/第X部/Season X”等后缀，得到用于搜索的主标题
+// 去掉“第X季/第X部/第X部分/第X幕/Season X/Act N/Part N/结尾裸季数”等后缀，得到用于搜索的主标题（循环收敛，处理多层后缀）
 function vipTitleBase(title){
-  return String(title||"")
-    .replace(/\s*第?[0-9一二三四五六七八九十百零]+[季部章话]\s*$/,"")
-    .replace(/\s*Season\s*\d+.*$/i,"")
-    .replace(/\s+/g," ").trim();
+  let t=String(title||"");
+  const res=[
+    /\s*第?[0-9一二三四五六七八九十百零]+[季部章话]\s*$/,
+    /\s*第[0-9一二三四五六七八九十百零]+(?:部分|部|幕|章|话)\s*$/,
+    /\s*Season\s*\d+.*$/i,
+    /\s*[Aa]ct\s*\d+.*$/,
+    /\s*[Pp]art\s*\d+.*$/,
+    /[\s\-_·:：]*\d+\s*$/
+  ];
+  let prev;
+  do{prev=t;for(const re of res)t=t.replace(re,"");}while(t!==prev);
+  return t.replace(/\s+/g," ").trim();
 }
 // 会员卡是国漫，候选打分保留动画类型（不像真人剧排除 genre 16）；精确同名/原名优先、CN 优先、有海报优先
 function pickVipTmdbCandidate(results,title){
@@ -1392,16 +1400,24 @@ function pickVipTmdbCandidate(results,title){
     if(n===t||o===t)s+=100;
     else if((n&&(n.includes(t)||t.includes(n)))||(o&&(o.includes(t)||t.includes(o))))s+=60;
     if((r.origin_country||[]).includes("CN"))s+=8;
+    if((r.genre_ids||[]).includes(16))s+=10; // 动画类型优先（会员卡/动漫卡均为动画）
     if(r.vote_count)s+=Math.min(5,r.vote_count/200);
     return s;
   };
   return list.slice().sort((a,b)=>score(b)-score(a))[0];
 }
 async function vipTmdbGet(path,params){
-  const key=vipTmdbKey();
-  const qs=Object.keys(params||{}).map(k=>encodeURIComponent(k)+"="+encodeURIComponent(params[k])).join("&");
-  const u="https://api.tmdb.org/3"+path+"?api_key="+encodeURIComponent(key)+"&language=zh-CN"+(qs?"&"+qs:"");
-  const r=await vipFetchTimeout(u,9000,{"Accept":"application/json"});
+  const buildUrl=key=>{
+    const qs=Object.keys(params||{}).map(k=>encodeURIComponent(k)+"="+encodeURIComponent(params[k])).join("&");
+    return "https://api.tmdb.org/3"+path+"?api_key="+encodeURIComponent(key)+"&language=zh-CN"+(qs?"&"+qs:"");
+  };
+  let key=vipTmdbKey();
+  let r=await vipFetchTimeout(buildUrl(key),9000,{"Accept":"application/json"});
+  // 用户自定义 Key 失效（401/403）时，自动回退内置公开 Key 重试一次，保证手机免配置可用
+  if((r.status===401||r.status===403)&&key!==VIP_TMDB_FALLBACK_KEY){
+    key=VIP_TMDB_FALLBACK_KEY;
+    r=await vipFetchTimeout(buildUrl(key),9000,{"Accept":"application/json"});
+  }
   if(!r.ok)throw new Error("tmdb "+r.status);
   return r.json();
 }
@@ -1438,6 +1454,74 @@ async function resolveVipCoverTmdb(it){
   }catch(e){url="";}
   vipTmdbCoverCache[title]=url;save("zc_vip_tmdb_cover_cache",vipTmdbCoverCache);
   return url;
+}
+// ===== 动漫卡 TMDB/IMDb 详情（封面 + 中文简介 + IMDb 编号），v34 =====
+const animeTmdbInfoCache=load("zc_anime_tmdb_info_cache",{});
+async function resolveAnimeTmdbInfo(title){
+  title=String(title||"").trim();
+  if(!title)return null;
+  if(Object.prototype.hasOwnProperty.call(animeTmdbInfoCache,title)){
+    const c=animeTmdbInfoCache[title];return c||null;
+  }
+  let info=null;
+  try{
+    const qs=[];
+    const pushQ=q=>{q=String(q||"").trim();if(q&&!qs.includes(q))qs.push(q);};
+    pushQ(vipTitleBase(title));
+    pushQ(String(title).replace(/[\s\-_·:：]*\d+\s*$/,""));
+    pushQ(title);
+    outer:
+    for(const q of qs){
+      for(const path of ["/search/tv","/search/movie"]){
+        try{
+          const d=await vipTmdbGet(path,{query:q,include_adult:false});
+          const cand=pickVipTmdbCandidate(d.results||[],title);
+          if(cand&&cand.poster_path){
+            const mediaType=path.indexOf("movie")>=0?"movie":"tv";
+            let detail=null;
+            try{detail=await vipTmdbGet((mediaType==="movie"?"/movie/":"/tv/")+cand.id,{});}catch(e){}
+            let imdbId="";
+            try{const er=await vipTmdbGet((mediaType==="movie"?"/movie/":"/tv/")+cand.id+"/external_ids",{});imdbId=er.imdb_id||"";}catch(e){}
+            info={
+              tmdbId:cand.id,
+              poster:"https://images.tmdb.org/t/p/w500"+cand.poster_path,
+              overview:(detail&&detail.overview)||cand.overview||"",
+              rating:cand.vote_average||0,
+              imdbId:imdbId,mediaType:mediaType,
+              title:cand.name||cand.title||title
+            };
+            break outer;
+          }
+        }catch(e){/* 单个 query/源失败继续 */}
+      }
+    }
+  }catch(e){info=null;}
+  animeTmdbInfoCache[title]=info||"";
+  save("zc_anime_tmdb_info_cache",animeTmdbInfoCache);
+  return info;
+}
+// 动漫弹窗打开时自动补 TMDB/IMDb 简介：写入刮削缓存（弹窗重渲染后显示简介/IMDb 按钮/海报）；失败返回 false 由调用方回退 Bangumi/蜜柑
+async function ensureAnimeTmdbOverview(modalId,title,ovEl){
+  try{
+    const info=await resolveAnimeTmdbInfo(title);
+    if(!info||!info.overview)return false;
+    const ex=getAnimeScrape(modalId)||{};
+    state.animeScrape[modalId]=Object.assign({},ex,{
+      tmdbId:info.tmdbId||ex.tmdbId||0,
+      imdbId:info.imdbId||ex.imdbId||"",
+      title:info.title||title,
+      poster:info.poster||ex.poster||null,
+      overview:info.overview,
+      rating:info.rating||ex.rating||0,
+      mediaType:info.mediaType||ex.mediaType||"tv",
+      matched:1,ts:Date.now()
+    });
+    save("zc_anime_scrape",state.animeScrape);
+    if(_openModalId===modalId&&$("#modalMask").classList.contains("show")){
+      openAnimeModal(modalId); // 重渲染以展示简介、IMDb 按钮与海报；此时 sc.overview 已存在，不会重复请求
+    }else if(ovEl){ovEl.textContent=info.overview;}
+    return true;
+  }catch(e){return false;}
 }
 // 日历网格会员卡：主动走统一 TMDB/IMDb 补全（不依赖图片 onerror），成功即替换/插入并隐藏首字占位；TMDB 失败且无内置图时回退 Bangumi
 function hydrateVipCovers(box){
@@ -1556,9 +1640,31 @@ function hydrateAnimeTmdbCovers(box){
   if(!box)return;
   const cards=$$("#dayDetail .dp-card[data-show^='bgm-'],#dayDetail .dp-card[data-show^='mikan-']",box);
   if(!cards.length)return;
-  const posterHasVisibleImg=poster=>{
+  // 只有“已成功加载”的原图才算有封面；加载中(complete=false)或失败(display:none/naturalWidth=0)都允许 TMDB/Bangumi 补全
+  const posterHasLoadedImg=poster=>{
     const im=poster.querySelector("img");
-    return !!im&&im.style.display!=="none"&&!(im.complete&&im.naturalWidth===0);
+    return !!im&&im.style.display!=="none"&&im.complete&&im.naturalWidth>0;
+  };
+  const showCover=function(poster,url,title){
+    if(!url)return false;
+    const ph=poster.querySelector(".dp-ph");if(ph)ph.style.display="none";
+    let img=poster.querySelector("img");
+    if(!img){
+      img=document.createElement("img");
+      img.loading="lazy";img.referrerPolicy="no-referrer";img.dataset.title=title;
+      poster.insertBefore(img,poster.firstChild);
+    }
+    img.style.display="";
+    img.onerror=function(){
+      img.style.display="none";
+      if(!poster.querySelector(".dp-ph")){
+        const s=document.createElement("span");s.className="dp-ph";
+        s.textContent=title.replace(/^[\s\[]+|[\s\]]+$/g,"").slice(0,1)||"番";
+        poster.appendChild(s);
+      }
+    };
+    img.src=url;
+    return true;
   };
   let idx=0;
   const worker=async()=>{
@@ -1567,29 +1673,27 @@ function hydrateAnimeTmdbCovers(box){
       if(card.dataset.animeTmdbHydrated)continue;
       card.dataset.animeTmdbHydrated="1";
       const poster=card.querySelector(".dp-poster");
-      if(!poster||posterHasVisibleImg(poster))continue;
+      if(!poster||posterHasLoadedImg(poster))continue;
       const nameEl=card.querySelector(".dp-name");
       const title=(nameEl&&nameEl.textContent||"").trim();
       if(!title)continue;
-      try{
-        const url=await resolveVipCoverTmdb({title:title});
-        if(url&&card.isConnected&&poster.isConnected){
-          const old=poster.querySelector("img");
-          if(old)old.style.display="none";
-          const ph=poster.querySelector(".dp-ph");if(ph)ph.style.display="none";
-          const img=document.createElement("img");
-          img.src=url;img.loading="lazy";img.referrerPolicy="no-referrer";img.dataset.title=title;
-          img.onerror=function(){
-            img.style.display="none";
-            if(!poster.querySelector(".dp-ph")){
-              const s=document.createElement("span");s.className="dp-ph";
-              s.textContent=title.replace(/^[\s\[]+|[\s\]]+$/g,"").slice(0,1)||"番";
-              poster.appendChild(s);
-            }
-          };
-          poster.insertBefore(img,poster.firstChild);
+      const cardKey=card.getAttribute("data-show")||"";
+      // IMDb/TMDB 优先：已刮削到 tmdbId 时按编号直取海报；否则标题搜索 TMDB；TMDB 未收录再回退 Bangumi
+      const cached=cardKey?getAnimeScrape(cardKey):null;
+      const tmdbId=cached&&cached.tmdbId?cached.tmdbId:0;
+      let url="";
+      try{url=await resolveVipCoverTmdb({title:title,tmdbId:tmdbId||undefined});}catch(e){url="";}
+      if(!url){try{url=await resolveVipCover(title);}catch(e){url="";}}
+      if(url&&card.isConnected&&poster.isConnected){
+        showCover(poster,url,title);
+        if(cardKey){
+          try{
+            const ex=getAnimeScrape(cardKey)||{};
+            state.animeScrape[cardKey]=Object.assign({},ex,{poster:url,matched:1,ts:Date.now()});
+            save("zc_anime_scrape",state.animeScrape);
+          }catch(e){}
         }
-      }catch(e){}
+      }
       await new Promise(r=>setTimeout(r,140));
     }
   };
@@ -2704,11 +2808,12 @@ function openAnimeModal(id){
       if(eps>0){toast("IMDb/TMDB 匹配到 "+eps+" 集","ok");openAnimeModal(id);}
     };
   }else{$("#mFollow").onclick=()=>{toggleFollow(id);refresh();};}
-  // 简介缺失时按需异步补全（不跳转页面）
+  // 简介缺失时按需异步补全：优先 TMDB/IMDb 中文简介（内置 Key 兜底），失败再回退 Bangumi/蜜柑源简介
   const ov=$("#animeOverview");
   if(!realOverview){
-    if(isBgm)fetchBgmSummary(rawId,ov,id);
-    else fetchMikanSummary(rawId,ov,id);
+    ensureAnimeTmdbOverview(id,s.title,ov).then(ok=>{
+      if(!ok){ if(isBgm)fetchBgmSummary(rawId,ov,id); else fetchMikanSummary(rawId,ov,id); }
+    });
   }
   // 已加入追剧且尚无总集数时自动补全：Bangumi 直连优先；若已刮削到 IMDb/TMDB 编号则并发走 IMDb 匹配（先到先得，不覆盖手动值）
   if(followed&&!aTotal){
