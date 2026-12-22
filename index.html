@@ -452,7 +452,6 @@ footer.foot a{color:var(--sub)}
           <div class="title" id="calTitle">—</div>
           <button class="btn sm ghost" id="nextBtn">下一页 ›</button>
           <div class="spacer">
-            <button class="btn sm scrape-btn" id="scrapeAnimeBtn" title="用 TMDB 批量刮削日历动漫的封面与简介（条目含 IMDb 编号），结果保存在本浏览器"><svg class="scrape-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l1.8 4.4 4.4 1.8-4.4 1.8L12 16l-1.8-4.5-4.4-1.8 4.4-1.8z"/><path d="M18.5 14.5l.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7z"/></svg><span class="scrape-label">刮削动漫</span></button>
             <button class="btn sm primary" id="calTodayBtn">今天</button>
           </div>
         </div>
@@ -680,7 +679,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261222-v45";
+const APP_VERSION="20261222-v46";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -3226,7 +3225,7 @@ async function fetchAnimeEpsByImdb(modalId,opts){
   const key=(state.settings&&state.settings.tmdbKey)||"";
   if(!key){if(manual)toast("请先在「设置」页填写 TMDB Key","err");return 0;}
   const sc=getAnimeScrape(modalId);
-  if(!sc){if(manual)toast("请先点「刮削动漫」匹配封面与 IMDb 编号","err");return 0;}
+  if(!sc){if(manual)toast("暂无 TMDB 匹配信息，请稍后再试","err");return 0;}
   if(sc.mediaType==="movie"){if(manual)toast("该条目为电影，无剧集总集数","err");return 0;}
   // 刮削缓存中已有集数：直接复用，不再请求（手动点击同样覆盖；自动并发仅空值写入）
   if(!opts.force&&Number(sc.episodes)>0){
@@ -3583,7 +3582,6 @@ $("#calTodayBtn").onclick=()=>{
   });
 };
 $("#todayBtn").onclick=()=>{state.cursor=new Date();state.selectedDate=new Date();switchView("calendar");};
-$("#scrapeAnimeBtn").onclick=()=>scrapeAllAnime(false);
 // 日历仅保留周视图，视图切换已移除
 $("#followSearch").addEventListener("input",debounce(e=>{state.followQuery=e.target.value;renderFollowing();},200));
 $("#followGenre").onchange=e=>{state.followGenre=e.target.value;renderFollowing();};
