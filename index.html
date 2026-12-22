@@ -351,7 +351,10 @@ header.top{position:sticky;top:0;z-index:50;background:rgba(13,16,23,.86);backdr
 #view-settings .page-head h2{font-size:24px;font-weight:900;letter-spacing:.5px;display:flex;align-items:center;gap:12px}
 #view-settings .page-head h2::before{content:"";width:6px;height:24px;border-radius:3px;background:linear-gradient(180deg,var(--pri),var(--pri2));box-shadow:0 0 14px rgba(255,94,126,.55);flex:0 0 auto}
 #view-settings .page-head .sub{font-size:13px;color:var(--mut)}
-#view-settings .settings-grid{gap:20px;grid-template-columns:repeat(2,minmax(0,1fr))}
+/* v50：双列瀑布流，卡片按内容高度紧凑排列，避免短卡被等高拉伸留出大块空白 */
+#view-settings .settings-grid{display:block;columns:2;column-gap:20px}
+#view-settings .settings-grid>.panel{break-inside:avoid;page-break-inside:avoid;margin:0 0 20px;min-width:0}
+#view-settings .settings-grid>.panel:last-child{margin-bottom:0}
 #view-settings .panel{padding:22px 22px 20px;border-radius:18px;background:linear-gradient(180deg,var(--card),rgba(24,30,43,.88));border:1px solid var(--line);box-shadow:var(--shadow);transition:border-color .18s,box-shadow .18s;display:flex;flex-direction:column;min-width:0}
 #view-settings .panel:hover{border-color:rgba(255,94,126,.30);box-shadow:0 14px 34px rgba(0,0,0,.42)}
 #view-settings .panel h3{font-size:16px;font-weight:800;margin:0 0 16px;padding-bottom:13px;border-bottom:1px solid var(--line);gap:10px;letter-spacing:.2px}
@@ -384,7 +387,7 @@ header.top{position:sticky;top:0;z-index:50;background:rgba(13,16,23,.86);backdr
 #view-settings .stat-grid .kv .k{font-size:11.5px;color:var(--mut);font-weight:600}
 #view-settings .stat-grid .kv .v{font-size:17px;font-weight:800;color:var(--txt);text-align:left;line-height:1.3;word-break:break-word}
 #view-settings > .panel{margin-top:18px;padding:20px 22px}
-@media(max-width:980px){#view-settings .settings-grid{grid-template-columns:1fr}#view-settings .form-grid-4{grid-template-columns:repeat(2,minmax(0,1fr))}#view-settings .stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:980px){#view-settings .settings-grid{columns:1}#view-settings .form-grid-4{grid-template-columns:repeat(2,minmax(0,1fr))}#view-settings .stat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:640px){#view-settings .panel{padding:18px 16px}#view-settings .page-head h2{font-size:21px}#view-settings .form-grid-4,#view-settings .form-grid-2{grid-template-columns:1fr}#view-settings .stat-grid{grid-template-columns:1fr}#view-settings .stat-grid .kv{flex-direction:row;align-items:center;justify-content:space-between}#view-settings .stat-grid .kv .v{font-size:15px}}
 /* ===== 弹窗 ===== */
 .modal-mask{position:fixed;inset:0;background:rgba(5,8,14,.72);backdrop-filter:blur(4px);z-index:100;display:none;align-items:flex-start;justify-content:center;padding:40px 16px;overflow-y:auto}
@@ -721,7 +724,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261222-v49";
+const APP_VERSION="20261222-v50";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
