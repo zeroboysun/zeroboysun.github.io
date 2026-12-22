@@ -755,7 +755,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261222-v51";
+const APP_VERSION="20261222-v52";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -885,14 +885,19 @@ function eventsInRange(start,end){
   return evs.sort((a,b)=>a.dt-b.dt);
 }
 function nextAirOf(show){
+  if(!show)return null;
   if(show.source==="tmdb"){return show.nextAir?new Date(show.nextAir):null;}
   if(show.source==="bangumi"){return null;} // Bangumi 按星期放送，不估算具体时刻，避免错误倒计时
   if(show.source==="mikan"){return null;} // 蜜柑按实际发布日期展示，不估算倒计时
+  // 会员卡/手动/旧缓存条目可能没有 weekdays/airTime 结构：直接视为无排期，绝不能抛错中断渲染
+  const wd=Array.isArray(show.weekdays)?show.weekdays:null;
+  const at=(typeof show.airTime==="string"&&show.airTime)?show.airTime:null;
+  if(!wd||!at)return null;
   const now=new Date();
   for(let i=0;i<14;i++){
     const d=addDays(now,i);
-    if(show.weekdays.includes(d.getDay())){
-      const[h,m]=show.airTime.split(":").map(Number);
+    if(wd.includes(d.getDay())){
+      const[h,m]=at.split(":").map(Number);
       const dt=new Date(d);dt.setHours(h,m,0,0);
       if(dt>now)return dt;
     }
@@ -3066,7 +3071,13 @@ function bindCardEvents(root){
   $$("[data-show]",root).forEach(card=>{
     card.addEventListener("click",e=>{
       if(e.target.closest("[data-act]"))return;
-      openShow(card.dataset.show);
+      try{
+        openShow(card.dataset.show);
+      }catch(err){
+        console.error("openShow failed:",card.dataset.show,err);
+        try{closeModal();}catch(_){}
+        toast("详情打开失败，请刷新页面重试");
+      }
     });
   });
   $$("[data-act]",root).forEach(btn=>{
@@ -3154,14 +3165,26 @@ function openShow(id){
   _openModalId=id;
   if(id.startsWith("mikan-")){openAnimeModal(id);return;}
   if(id.startsWith("bgm-")){openAnimeModal(id);return;}
-  if(id.startsWith("tmdb-")&&!validTmdbId(id.slice(5))){toast("该条目数据异常，已忽略");return;}
   let s=getShow(id);
   if(!s){
     // 兜底：直接从真人剧自动源缓存查找（旧状态/缓存未合并时也能打开详情）
     const tvItems=(state.tvAutoCache&&Array.isArray(state.tvAutoCache.items))?state.tvAutoCache.items:[];
     s=tvItems.find(it=>it.id===id)||null;
   }
-  if(!s){toast("剧集数据不存在");return;}
+  if(!s){
+    // 兜底：国漫会员手动排期（vip- 前缀）
+    const vipItems=Array.isArray(state.vipSchedule)?state.vipSchedule:[];
+    s=vipItems.find(it=>it&&(it.id===id||("vip-"+it.id)===id||("vip-"+it.title)===id))||null;
+  }
+  if(!s){
+    // 兜底：动漫刮削缓存（旧缓存/手动加入条目，至少能弹出标题与封面）
+    const sc=getAnimeScrape(id);
+    if(sc&&(sc.title||sc.poster)){
+      s={id:id,title:sc.title||id,poster:sc.poster||null,overview:sc.overview||"",rating:sc.rating||0,
+        status:"连载中",genre:"动画",region:"动漫",color:gradientFor(sc.title||id)};
+    }
+  }
+  if(!s){toast("该条目数据缺失，无法打开详情");return;}
   const f=state.following[id]||{};
   const next=nextAirOf(s);
   const followed=isFollowing(id);
@@ -3187,7 +3210,7 @@ function openShow(id){
         '<select class="select" id="mStatus" style="margin-left:auto">'+statusOpts+'</select></div>':'')+
       '<div class="modal-actions">'+
         (followed?'<button class="btn" id="mUnfollow">移出追剧</button>':'<button class="btn primary" id="mFollow">＋ 加入追剧</button>')+
-        (s.id.startsWith("tmdb-")?'<a class="btn" href="https://www.themoviedb.org/tv/'+s.tmdbId+'" target="_blank" rel="noopener">在 TMDB 查看 ↗</a>':'')+
+        ((s.id.startsWith("tmdb-")&&validTmdbId(s.tmdbId||s.id.slice(5)))?'<a class="btn" href="https://www.themoviedb.org/tv/'+(s.tmdbId||s.id.slice(5))+'" target="_blank" rel="noopener">在 TMDB 查看 ↗</a>':'')+
       '</div></div>';
   $("#modalMask").classList.add("show");
   $("#modalClose").onclick=closeModal;
