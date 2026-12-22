@@ -207,7 +207,7 @@ header.top{position:sticky;top:0;z-index:50;background:rgba(13,16,23,.86);backdr
 .vip-platform{font-size:10.5px;font-weight:800;color:#fff;background:rgba(0,0,0,.42);padding:3px 7px;border-radius:999px;backdrop-filter:blur(3px);white-space:nowrap}
 .vip-tier{font-size:10.5px;font-weight:900;color:#1a1206;background:linear-gradient(135deg,#ffe08a,#ffb347);padding:3px 7px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 8px rgba(255,179,71,.4)}
 .vip-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
-.vip-ph{position:absolute;inset:0;display:grid;place-items:center;font-size:46px;font-weight:900;color:rgba(255,255,255,.92);text-shadow:0 4px 14px rgba(0,0,0,.45);z-index:0}
+.vip-ph{position:absolute;inset:0;display:grid;place-items:center;font-size:46px;font-weight:900;color:rgba(255,255,255,.5);text-shadow:0 4px 14px rgba(0,0,0,.35);z-index:0}
 .vip-bottom{position:relative;z-index:2;display:flex;flex-direction:column;gap:2px}
 .vip-time{font-size:12px;font-weight:800;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.7)}
 .vip-note{font-size:10.5px;color:rgba(255,255,255,.85);text-shadow:0 1px 3px rgba(0,0,0,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -295,7 +295,7 @@ header.top{position:sticky;top:0;z-index:50;background:rgba(13,16,23,.86);backdr
 @keyframes pop{from{transform:scale(.96);opacity:0}to{transform:scale(1);opacity:1}}
 .modal-hero{height:190px;position:relative;display:flex;align-items:flex-end;padding:18px;gap:16px;overflow:hidden}
 .modal-hero .bg{position:absolute;inset:0;background-size:cover;background-position:center;filter:blur(2px) brightness(.55)}
-.modal-hero .ph{position:absolute;inset:0;display:grid;place-items:center;font-size:64px;font-weight:900;color:rgba(255,255,255,.9)}
+.modal-hero .ph{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:flex-end;padding:0 26px 8px 0;font-size:118px;font-weight:900;line-height:1;color:rgba(255,255,255,.13);pointer-events:none;z-index:0;overflow:hidden}
 .modal-hero .hero-info{position:relative;z-index:2;flex:1;min-width:0}
 .modal-hero h3{font-size:23px;font-weight:800;margin-bottom:6px}
 .modal-hero .meta{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
@@ -338,7 +338,7 @@ footer.foot a{color:var(--sub)}
   .week-tabs{gap:6px;padding-bottom:10px}.wt-tab{min-width:56px;padding:9px 8px;font-size:14px;border-radius:11px}.wt-tab .wt-now{font-size:10px}
   .day-detail{padding:14px 12px 16px;border-radius:15px}.dp-head{gap:9px;margin-bottom:13px}.dp-wd{font-size:20px}.dp-count{font-size:13px}
   .dp-grid{grid-template-columns:repeat(3,1fr);gap:15px 10px}.dp-name{font-size:12.5px;min-height:2.5em}.dp-sub{font-size:11px}.dp-star{width:23px;height:23px;font-size:12px;top:6px;right:6px}
-  .modal-mask{padding:18px 10px}.modal-hero{height:160px}
+  .modal-mask{padding:18px 10px}.modal-hero{height:160px}.modal-hero .ph{font-size:86px;padding-right:14px;padding-bottom:6px;color:rgba(255,255,255,.16)}
   /* 会员卡手机端：标签不溢出、封面与首字卡适配 */
   .vip-poster{padding:8px;gap:5px;border-radius:12px}
   .vip-top{gap:4px;flex-wrap:nowrap}
@@ -594,7 +594,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261222-v31";
+const APP_VERSION="20261222-v32";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -1145,19 +1145,32 @@ function openVipModal(it){
   loadVipSummary(it,$("#vipOverview"));
   refreshVipEpisodes(it,$("#vipEpProgress"));
   bindVipFollow(it);
-  if(!cover){
-    resolveVipCover(it.title).then(u=>{
-      if(u&&$("#modalMask").classList.contains("show")){
-        const hero=$("#modalBox .modal-hero");
-        if(hero&&!hero.querySelector("img")){
-          const im=document.createElement("img");
-          im.src=u;im.dataset.vipTitle=it.title;im.dataset.vipPrimary=u;im.dataset.vipTmdb=it.tmdbId||"";
-          im.style.cssText="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(2px) brightness(.55)";
-          im.onerror=function(){vipImgError(im);};
-          hero.appendChild(im); // 追加到首字占位层之后，确保图片盖在占位之上
-        }
-      }
-    }).catch(()=>{});
+  hydrateVipModalHero(it);
+}
+// 弹窗 hero 统一 TMDB/IMDb 封面：主动解析并替换为 TMDB 海报；失败回退内置 Bangumi 封面；再失败保留首字水印
+const VIP_HERO_IMG_CSS="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(2px) brightness(.55)";
+async function hydrateVipModalHero(it){
+  const hero=$("#modalBox .modal-hero");
+  if(!hero)return;
+  const url=await resolveVipCoverTmdb(it);
+  if(!$("#modalMask").classList.contains("show")||!hero.isConnected)return;
+  let img=hero.querySelector("img");
+  if(url){
+    if(!img){img=document.createElement("img");img.style.cssText=VIP_HERO_IMG_CSS;hero.appendChild(img);}
+    img.dataset.vipTitle=it.title;img.dataset.vipPrimary=url;img.dataset.vipTmdb=it.tmdbId||"";
+    img.onerror=function(){vipImgError(img);};
+    img.src=url;img.style.display="";
+    return;
+  }
+  // TMDB 失败：若弹窗初始无图，回退内置/缓存的 Bangumi 封面
+  if(!img){
+    const bgm=it.cover||(vipCoverCache[it.title]||"");
+    if(bgm){
+      img=document.createElement("img");img.style.cssText=VIP_HERO_IMG_CSS;
+      img.dataset.vipTitle=it.title;img.dataset.vipPrimary=bgm;img.dataset.vipTmdb=it.tmdbId||"";
+      img.onerror=function(){vipImgError(img);};
+      img.src=bgm;hero.appendChild(img);
+    }
   }
 }
 // 带超时的 fetch（避免某数据源在当前网络下一直 pending 导致弹窗永久“加载中”）
@@ -1281,7 +1294,7 @@ function vipCoverFallbacks(url){
   if(/^http:\/\//.test(url)){const h=url.replace(/^http:\/\//,"https://");if(out.indexOf(h)<0)out.push(h);}
   return out;
 }
-// 会员卡封面多级容错：同域换尺寸 → Bangumi 搜索换源 → TMDB 海报兜底 → 最终隐藏露出首字卡（避免死循环）
+// 会员卡封面多级容错（v32 统一 TMDB/IMDb）：同域换尺寸 → TMDB 统一补全(tmdbId/标题搜索) → Bangumi 搜索 → 隐藏露出首字水印
 window.vipImgError=function(img){
   if(!img)return;
   const title=img.dataset.vipTitle||"";
@@ -1289,35 +1302,26 @@ window.vipImgError=function(img){
   let fbIdx=Number(img.dataset.fbIdx||0);
   const fbs=vipCoverFallbacks(primary);
   if(fbIdx<fbs.length){img.dataset.fbIdx=String(fbIdx+1);img.src=fbs[fbIdx];return;}
+  if(!img.dataset.tmdbTried){
+    img.dataset.tmdbTried="1";
+    resolveVipCoverTmdb({title:title,tmdbId:img.dataset.vipTmdb||""}).then(u=>{
+      if(u&&u!==img.getAttribute("src")&&img.isConnected){img.src=u;img.style.display="";}
+      else{vipImgBgmSearch(img);}
+    }).catch(()=>{vipImgBgmSearch(img);});
+    return;
+  }
+  vipImgBgmSearch(img);
+};
+// TMDB 也失败后，最后用 Bangumi 剧名搜索换源；仍失败则隐藏，露出底层首字水印（避免死循环）
+function vipImgBgmSearch(img){
+  const title=img.dataset.vipTitle||"";
   if(!img.dataset.searched&&title){
     img.dataset.searched="1";
     resolveVipCover(title).then(u=>{
       if(u&&u!==img.getAttribute("src")&&img.isConnected){img.src=u;img.style.display="";}
-      else{vipImgTmdbFallback(img);}
-    }).catch(()=>{vipImgTmdbFallback(img);});
+      else{img.style.display="none";}
+    }).catch(()=>{img.style.display="none";});
     return;
-  }
-  vipImgTmdbFallback(img);
-};
-// Bangumi 源都失败后，用内置 tmdbId 取 TMDB 海报（手机端 images.tmdb.org 通常更稳）；仍失败则隐藏露出首字占位
-async function vipImgTmdbFallback(img){
-  const tmdbId=img.dataset.vipTmdb||"";
-  if(tmdbId&&!img.dataset.tmdbTried){
-    img.dataset.tmdbTried="1";
-    try{
-      const key=state.settings.tmdbKey;
-      if(key){
-        const r=await fetch(tmdbUrl("/tv/"+encodeURIComponent(tmdbId),{}),{headers:{"Accept":"application/json"}});
-        if(r.ok){
-          const d=await r.json();
-          if(d&&d.poster_path&&img.isConnected){
-            img.src="https://images.tmdb.org/t/p/w500"+d.poster_path;
-            img.style.display="";
-            return;
-          }
-        }
-      }
-    }catch(e){}
   }
   img.style.display="none";
 }
@@ -1363,6 +1367,67 @@ async function resolveVipCover(title){
     vipCoverCache[title]=url;save("zc_vip_cover_cache",vipCoverCache);
     return url;
   }catch(e){vipCoverCache[title]="";save("zc_vip_cover_cache",vipCoverCache);return "";}
+}
+// ===== 会员卡封面统一 TMDB/IMDb 补全（v32）=====
+// 手机端若未在设置页配置 Key，用内置公开 Key 兜底（用户自定义 Key 优先；该 Key 本就暴露在前端/Git 历史，建议在 TMDB 后台限制 Referer）
+const VIP_TMDB_FALLBACK_KEY="b8f01d513e6ec4aadd2b2f4b6e6a0fcb";
+function vipTmdbKey(){return ((state.settings&&state.settings.tmdbKey)||"").trim()||VIP_TMDB_FALLBACK_KEY;}
+const vipTmdbCoverCache=load("zc_vip_tmdb_cover_cache",{});
+// 去掉“第X季/第X部/Season X”等后缀，得到用于搜索的主标题
+function vipTitleBase(title){
+  return String(title||"")
+    .replace(/\s*第?[0-9一二三四五六七八九十百零]+[季部章话]\s*$/,"")
+    .replace(/\s*Season\s*\d+.*$/i,"")
+    .replace(/\s+/g," ").trim();
+}
+// 会员卡是国漫，候选打分保留动画类型（不像真人剧排除 genre 16）；精确同名/原名优先、CN 优先、有海报优先
+function pickVipTmdbCandidate(results,title){
+  if(!Array.isArray(results)||!results.length)return null;
+  const norm=s=>String(s||"").replace(/[\s:：·\-_()（）第季部章话0-9一二三四五六七八九十]+/g,"").toLowerCase();
+  const t=norm(title);if(!t)return null;
+  const list=results.filter(r=>r&&r.poster_path);
+  if(!list.length)return null;
+  const score=r=>{
+    const n=norm(r.name),o=norm(r.original_name);let s=0;
+    if(n===t||o===t)s+=100;
+    else if((n&&(n.includes(t)||t.includes(n)))||(o&&(o.includes(t)||t.includes(o))))s+=60;
+    if((r.origin_country||[]).includes("CN"))s+=8;
+    if(r.vote_count)s+=Math.min(5,r.vote_count/200);
+    return s;
+  };
+  return list.slice().sort((a,b)=>score(b)-score(a))[0];
+}
+async function vipTmdbGet(path,params){
+  const key=vipTmdbKey();
+  const qs=Object.keys(params||{}).map(k=>encodeURIComponent(k)+"="+encodeURIComponent(params[k])).join("&");
+  const u="https://api.tmdb.org/3"+path+"?api_key="+encodeURIComponent(key)+"&language=zh-CN"+(qs?"&"+qs:"");
+  const r=await vipFetchTimeout(u,9000,{"Accept":"application/json"});
+  if(!r.ok)throw new Error("tmdb "+r.status);
+  return r.json();
+}
+// 统一封面解析：内置 tmdbId 直取 → 标题搜索 TV → 电影回退；结果缓存（空串=已尝试失败，避免重复请求）
+async function resolveVipCoverTmdb(it){
+  if(!it)return "";
+  const title=String(it.title||"");
+  if(!title)return "";
+  if(Object.prototype.hasOwnProperty.call(vipTmdbCoverCache,title))return vipTmdbCoverCache[title];
+  let url="";
+  try{
+    if(it.tmdbId){
+      const d=await vipTmdbGet("/tv/"+encodeURIComponent(it.tmdbId),{});
+      if(d&&d.poster_path)url="https://images.tmdb.org/t/p/w500"+d.poster_path;
+    }
+    if(!url){
+      const q=vipTitleBase(title)||title;
+      for(const path of ["/search/tv","/search/movie"]){
+        const d=await vipTmdbGet(path,{query:q,include_adult:false});
+        const cand=pickVipTmdbCandidate(d.results||[],title);
+        if(cand&&cand.poster_path){url="https://images.tmdb.org/t/p/w500"+cand.poster_path;break;}
+      }
+    }
+  }catch(e){url="";}
+  vipTmdbCoverCache[title]=url;save("zc_vip_tmdb_cover_cache",vipTmdbCoverCache);
+  return url;
 }
 function hydrateVipCovers(box){
   if(!box)return;
