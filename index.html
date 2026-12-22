@@ -207,7 +207,7 @@ header.top{position:sticky;top:0;z-index:50;background:rgba(13,16,23,.86);backdr
 .vip-platform{font-size:10.5px;font-weight:800;color:#fff;background:rgba(0,0,0,.42);padding:3px 7px;border-radius:999px;backdrop-filter:blur(3px);white-space:nowrap}
 .vip-tier{font-size:10.5px;font-weight:900;color:#1a1206;background:linear-gradient(135deg,#ffe08a,#ffb347);padding:3px 7px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 8px rgba(255,179,71,.4)}
 .vip-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
-.vip-ph{position:absolute;inset:0;display:grid;place-items:center;font-size:46px;font-weight:900;color:rgba(255,255,255,.5);text-shadow:0 4px 14px rgba(0,0,0,.35);z-index:0}
+.vip-ph{position:absolute;inset:0;display:grid;place-items:center;font-size:42px;font-weight:900;color:rgba(255,255,255,.26);text-shadow:0 4px 14px rgba(0,0,0,.3);z-index:0}
 .vip-bottom{position:relative;z-index:2;display:flex;flex-direction:column;gap:2px}
 .vip-time{font-size:12px;font-weight:800;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.7)}
 .vip-note{font-size:10.5px;color:rgba(255,255,255,.85);text-shadow:0 1px 3px rgba(0,0,0,.7);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -344,7 +344,7 @@ footer.foot a{color:var(--sub)}
   .vip-top{gap:4px;flex-wrap:nowrap}
   .vip-platform{font-size:9.5px;padding:2px 6px;min-width:0;max-width:54%;overflow:hidden;text-overflow:ellipsis}
   .vip-tier{font-size:9.5px;padding:2px 6px;flex:0 0 auto}
-  .vip-ph{font-size:38px}
+  .vip-ph{font-size:34px}
   .vip-time{font-size:11px}
   .vip-note{font-size:9.5px}
   .vip-bottom{gap:1px}
@@ -353,7 +353,7 @@ footer.foot a{color:var(--sub)}
 @media(max-width:380px){
   .dp-grid{grid-template-columns:repeat(3,1fr);gap:12px 7px}
   .vip-platform{font-size:9px;padding:2px 5px}.vip-tier{font-size:9px;padding:2px 5px}
-  .vip-ph{font-size:32px}.vip-time{font-size:10px}.vip-note{font-size:9px}
+  .vip-ph{font-size:28px}.vip-time{font-size:10px}.vip-note{font-size:9px}
 }
 </style>
 </head>
@@ -594,7 +594,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261222-v32";
+const APP_VERSION="20261222-v33";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -767,7 +767,7 @@ function bgmDayCardHtml(it,dateKey){
   const sub=esc(ds)+" 更新"+score;
   const posterErr=(sc&&sc.poster&&bgmPoster)
     ?'onerror="animeCoverError(this,'+JSON.stringify(bgmPoster).replace(/&/g,"&amp;").replace(/"/g,"&quot;")+')"'
-    :'onerror="this.style.display=\'none\'"';
+    :'onerror="animeCoverError(this,\'\')"';
   return '<div class="dp-card'+(followed?' followed':'')+'" data-show="'+id+'" title="'+esc(title)+'">'
     +'<div class="dp-poster">'+(poster?'<img src="'+esc(poster)+'" loading="lazy" data-title="'+esc(title)+'" '+posterErr+'>':'<span class="dp-ph">'+esc(title.slice(0,1))+'</span>')
     +'<span class="dp-star" data-follow="'+id+'" title="'+(followed?'点击移出追剧':'点击加入追剧')+'">★</span></div>'
@@ -1418,25 +1418,66 @@ async function resolveVipCoverTmdb(it){
       if(d&&d.poster_path)url="https://images.tmdb.org/t/p/w500"+d.poster_path;
     }
     if(!url){
-      const q=vipTitleBase(title)||title;
-      for(const path of ["/search/tv","/search/movie"]){
-        const d=await vipTmdbGet(path,{query:q,include_adult:false});
-        const cand=pickVipTmdbCandidate(d.results||[],title);
-        if(cand&&cand.poster_path){url="https://images.tmdb.org/t/p/w500"+cand.poster_path;break;}
+      // 搜索词候选：去“第X季/Season X” → 去结尾裸季数（牧神记5→牧神记）→ 原标题；TV→电影回退
+      const qs=[];
+      const pushQ=q=>{q=String(q||"").trim();if(q&&!qs.includes(q))qs.push(q);};
+      pushQ(vipTitleBase(title));
+      pushQ(String(title||"").replace(/[\s\-_·:：]*\d+\s*$/,""));
+      pushQ(title);
+      outer:
+      for(const q of qs){
+        for(const path of ["/search/tv","/search/movie"]){
+          try{
+            const d=await vipTmdbGet(path,{query:q,include_adult:false});
+            const cand=pickVipTmdbCandidate(d.results||[],title);
+            if(cand&&cand.poster_path){url="https://images.tmdb.org/t/p/w500"+cand.poster_path;break outer;}
+          }catch(e){/* 单个 query/源失败则继续下一个候选 */}
+        }
       }
     }
   }catch(e){url="";}
   vipTmdbCoverCache[title]=url;save("zc_vip_tmdb_cover_cache",vipTmdbCoverCache);
   return url;
 }
+// 日历网格会员卡：主动走统一 TMDB/IMDb 补全（不依赖图片 onerror），成功即替换/插入并隐藏首字占位；TMDB 失败且无内置图时回退 Bangumi
 function hydrateVipCovers(box){
   if(!box)return;
-  $$("#dayDetail [data-vip-title]").forEach(card=>{
-    const img=card.querySelector("img.vip-img");
-    if(!img||img.getAttribute("src"))return;
-    const title=card.dataset.vipTitle;
-    resolveVipCover(title).then(u=>{if(u&&img.isConnected){img.src=u;img.style.display="";}});
-  });
+  const cards=$$("#dayDetail [data-vip-title]",box);
+  if(!cards.length)return;
+  let idx=0;
+  const worker=async()=>{
+    while(idx<cards.length){
+      const card=cards[idx++];
+      if(card.dataset.vipHydrated)continue;
+      card.dataset.vipHydrated="1";
+      const title=card.dataset.vipTitle||"";
+      if(!title)continue;
+      const tmdbId=card.dataset.vipTmdb||"";
+      try{
+        const url=await resolveVipCoverTmdb({title:title,tmdbId:tmdbId});
+        if(!card.isConnected)continue;
+        let img=card.querySelector("img.vip-img");
+        const ph=card.querySelector(".vip-ph");
+        if(url){
+          if(!img){
+            img=document.createElement("img");
+            img.className="vip-img";img.alt="";img.loading="lazy";img.referrerPolicy="no-referrer";
+            img.dataset.vipTitle=title;img.dataset.vipPrimary=url;img.dataset.vipTmdb=tmdbId;
+            img.onerror=function(){vipImgError(this);};
+            const poster=card.querySelector(".vip-poster");
+            if(poster)poster.insertBefore(img,poster.firstChild);
+          }
+          if(img.getAttribute("src")!==url){img.src=url;img.style.display="";}
+          if(ph)ph.style.display="none";
+        }else if(img&&!img.getAttribute("src")){
+          const bu=await resolveVipCover(title);
+          if(bu&&card.isConnected){img.src=bu;img.style.display="";if(ph)ph.style.display="none";}
+        }
+      }catch(e){}
+      await new Promise(r=>setTimeout(r,120));
+    }
+  };
+  return Promise.all(Array.from({length:Math.min(3,cards.length)},worker));
 }
 // 日历动漫卡片无封面时，按标题自动补 TMDB 海报（TV→电影/短片回退），结果写入刮削缓存
 const _autoCoverBusy=new Set();
@@ -1509,6 +1550,50 @@ async function fetchTvCoverByTitle(title,region){
     if(cand&&cand.poster_path)return "https://images.tmdb.org/t/p/w342"+cand.poster_path;
   }catch(e){}
   return "";
+}
+// 日历动漫卡（Bangumi/蜜柑）：手机未配 TMDB Key 或源图加载失败时，统一用内置兜底 Key 走 TMDB 补海报（保留动画类型）；仅操作 DOM，结果走 resolveVipCoverTmdb 持久缓存
+function hydrateAnimeTmdbCovers(box){
+  if(!box)return;
+  const cards=$$("#dayDetail .dp-card[data-show^='bgm-'],#dayDetail .dp-card[data-show^='mikan-']",box);
+  if(!cards.length)return;
+  const posterHasVisibleImg=poster=>{
+    const im=poster.querySelector("img");
+    return !!im&&im.style.display!=="none"&&!(im.complete&&im.naturalWidth===0);
+  };
+  let idx=0;
+  const worker=async()=>{
+    while(idx<cards.length){
+      const card=cards[idx++];
+      if(card.dataset.animeTmdbHydrated)continue;
+      card.dataset.animeTmdbHydrated="1";
+      const poster=card.querySelector(".dp-poster");
+      if(!poster||posterHasVisibleImg(poster))continue;
+      const nameEl=card.querySelector(".dp-name");
+      const title=(nameEl&&nameEl.textContent||"").trim();
+      if(!title)continue;
+      try{
+        const url=await resolveVipCoverTmdb({title:title});
+        if(url&&card.isConnected&&poster.isConnected){
+          const old=poster.querySelector("img");
+          if(old)old.style.display="none";
+          const ph=poster.querySelector(".dp-ph");if(ph)ph.style.display="none";
+          const img=document.createElement("img");
+          img.src=url;img.loading="lazy";img.referrerPolicy="no-referrer";img.dataset.title=title;
+          img.onerror=function(){
+            img.style.display="none";
+            if(!poster.querySelector(".dp-ph")){
+              const s=document.createElement("span");s.className="dp-ph";
+              s.textContent=title.replace(/^[\s\[]+|[\s\]]+$/g,"").slice(0,1)||"番";
+              poster.appendChild(s);
+            }
+          };
+          poster.insertBefore(img,poster.firstChild);
+        }
+      }catch(e){}
+      await new Promise(r=>setTimeout(r,140));
+    }
+  };
+  return Promise.all(Array.from({length:Math.min(3,cards.length)},worker));
 }
 function hydrateMissingTvCovers(box){
   if(!box||!state.settings.tmdbKey)return;
@@ -2168,6 +2253,7 @@ function renderDayDetail(){
   });
   hydrateVipCovers(box);
   hydrateMissingCovers(box);
+  hydrateAnimeTmdbCovers(box);
   hydrateMissingTvCovers(box);
 }
 function coverHtml(s){
