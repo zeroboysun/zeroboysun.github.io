@@ -580,10 +580,11 @@ footer.foot a{color:var(--sub)}
           <button class="btn ghost" id="clearKeyBtn">清除</button>
         </div>
         <p class="hint" style="margin-top:12px">
-          1. 打开 <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">themoviedb.org/settings/api</a> 注册并申请「API Key (v3 auth)」，通常即时通过；<br>
-          2. 粘贴到上方并保存，即可搜索全球剧集（含国产、日漫）并自动同步下一集更新；<br>
-          3. Key 只存于当前浏览器 localStorage，不会上传到服务器或写入仓库。未配置时使用内置混合示例数据，功能可完整体验。<br>
-          4. 若搜索无结果，多为网络无法访问 api.tmdb.org，请开启代理后重试。
+          <b>这个 Key 有什么用：</b>TMDB Key 可免费申请，仅用于读取公开的剧集海报、简介与播出日期；<b>不配置也能正常使用</b>（内置示例数据与已固化的动漫封面缓存），配置后可搜索全球剧集（含国产、日漫）并自动同步下一集更新。<br>
+          <b>第 1 步 · 申请：</b>打开 <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">themoviedb.org/settings/api</a>，注册并登录后选择「API Key (v3 auth)」，按提示填写用途（个人学习 / 非商用）即可，通常即时通过。<br>
+          <b>第 2 步 · 保存并测试：</b>复制 32 位 Key 粘贴到上方输入框，点「保存 Key」，再点「测试连接」，提示连接成功即完成。<br>
+          <b>第 3 步 · 隐私与安全：</b>Key 只保存在当前浏览器 localStorage，不会上传到服务器或写入仓库；导出的备份 JSON 会包含该 Key，请勿分享给他人。<br>
+          <b>常见问题：</b>提示 401 / 403 多为 Key 复制不完整或刚申请尚未生效；搜索无结果多为网络无法访问 api.tmdb.org，可开启代理后重试（海报图片走 images.tmdb.org，通常可直接加载）。
         </p>
         <div class="field" style="margin-top:14px">
           <label style="display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:700">
@@ -659,8 +660,8 @@ footer.foot a{color:var(--sub)}
       </div>
     </div>
     <div class="panel" style="margin-top:18px">
-      <h3><span class="dot"></span>关于本站</h3>
-      <p class="hint">追剧日历为纯静态单页应用，部署于 GitHub Pages。剧集数据来自内置示例或 TMDB 公开接口；收藏与进度仅保存在你的浏览器本地，不经过任何服务器。示例剧集均为演示用虚构内容，配置 TMDB Key 后显示真实剧集信息。</p>
+      <h3><span class="dot"></span>免责声明</h3>
+      <p class="hint">本站为个人学习与技术演示项目，仅供非商业的学习、交流与个人使用，<b>请勿用于任何商业用途</b>。站内剧集海报、简介、播出排期等数据均来自 TMDB、Bangumi、蜜柑计划及各视频平台等公开来源，相关内容的版权归原作者及相应权利人所有；本站不存储、不传播任何影视资源，也不提供在线播放服务。数据可能存在延迟或误差，仅供参考，如认为内容侵犯了您的合法权益，请联系站长删除。收藏与观看进度仅保存在你的浏览器本地，不经过任何服务器。</p>
     </div>
   </section>
 
@@ -679,7 +680,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261222-v42";
+const APP_VERSION="20261222-v43";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
