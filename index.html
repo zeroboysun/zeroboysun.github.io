@@ -755,7 +755,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261222-v52";
+const APP_VERSION="20261222-v53";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -3071,13 +3071,18 @@ function bindCardEvents(root){
   $$("[data-show]",root).forEach(card=>{
     card.addEventListener("click",e=>{
       if(e.target.closest("[data-act]"))return;
+      const cid=card.dataset.show;
+      let shown=false;
       try{
-        openShow(card.dataset.show);
+        openShow(cid);
+        shown=$("#modalMask").classList.contains("show");
       }catch(err){
-        console.error("openShow failed:",card.dataset.show,err);
+        console.error("openShow failed:",cid,err);
         try{closeModal();}catch(_){}
-        toast("详情打开失败，请刷新页面重试");
+        shown=false;
       }
+      // v53：异常或内部静默返回（数据缺失）时，用卡片自身标题/海报兜底弹窗，绝不让点击无反应/卡住
+      if(!shown){fallbackShowFromCard(card,cid,"详情数据暂时无法加载");}
     });
   });
   $$("[data-act]",root).forEach(btn=>{
@@ -3672,6 +3677,42 @@ window.animeCoverError=function(img,fallback){
   }
 };
 function closeModal(){$("#modalMask").classList.remove("show");_openModalId=null;}
+// v53：点击卡片但 openShow 未能打开弹窗时的最终兜底——用卡片 DOM 自带的标题/海报构造可关闭、可重试的弹窗，避免“点了没反应/卡住”
+function fallbackShowFromCard(card,id,reason){
+  try{
+    const title=(card&&card.querySelector(".title")&&card.querySelector(".title").textContent.trim())||String(id||"未知剧集");
+    let poster="";
+    const img=card&&card.querySelector(".poster img");
+    if(img&&img.src)poster=img.src;
+    const hero=poster
+      ? '<div class="modal-hero"><div class="bg" style="background-image:url('+esc(poster)+')"></div><button class="modal-close" id="modalClose" aria-label="关闭">✕</button><div class="hero-info"><h3>'+esc(title)+'</h3></div></div>'
+      : '<div class="modal-hero"><div class="ph" style="background:'+gradientFor(title)+'">'+esc(title.slice(0,1))+'</div><button class="modal-close" id="modalClose" aria-label="关闭">✕</button><div class="hero-info"><h3>'+esc(title)+'</h3></div></div>';
+    let ext="";
+    if(id&&id.indexOf("bgm-")===0)ext="https://bgm.tv/subject/"+encodeURIComponent(id.slice(4));
+    else if(id&&id.indexOf("mikan-")===0)ext="https://mikanime.tv/Home/Bangumi/"+encodeURIComponent(id.slice(7));
+    else if(id&&id.indexOf("tmdb-")===0&&validTmdbId(id.slice(5)))ext="https://www.themoviedb.org/tv/"+encodeURIComponent(id.slice(5));
+    $("#modalBox").innerHTML=hero+
+      '<div class="modal-body">'+
+        '<p class="overview" style="color:var(--sub)">详情暂时无法在站内加载（'+esc(String(reason||"").slice(0,140))+'）。<br>可点「重试打开」再次尝试，或通过外部链接查看；若多次失败，请下拉刷新页面后重试。</p>'+
+        '<div class="modal-actions">'+
+          '<button class="btn primary" id="fbRetry">重试打开</button>'+
+          (ext?'<a class="btn" href="'+ext+'" target="_blank" rel="noopener">外部详情 ↗</a>':"")+
+          '<button class="btn" id="fbClose">关闭</button>'+
+        '</div>'+
+      '</div>';
+    $("#modalMask").classList.add("show");
+    const mc=$("#modalClose");if(mc)mc.onclick=closeModal;
+    const fc=$("#fbClose");if(fc)fc.onclick=closeModal;
+    const rt=$("#fbRetry");
+    if(rt)rt.onclick=()=>{
+      closeModal();
+      setTimeout(()=>{
+        try{openShow(id);}
+        catch(e){console.error("retry openShow failed:",id,e);fallbackShowFromCard(card,id,"重试仍失败");}
+      },80);
+    };
+  }catch(e){console.error("fallbackShowFromCard failed",e);}
+}
 $("#modalMask").addEventListener("click",e=>{if(e.target.id==="modalMask")closeModal();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape")closeModal();});
 
