@@ -594,7 +594,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261222-v29";
+const APP_VERSION="20261222-v30";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -1389,6 +1389,88 @@ function hydrateMissingCovers(box){
   };
   Promise.all(Array.from({length:Math.min(3,tasks.length)},worker));
 }
+// 真人剧（tmdb- 自动源）无海报时，按标题在 TMDB 搜索同名有海报条目回填（如同一剧的早期/重复条目）
+const _tvCoverBusy=new Set();
+function pickTvCoverCandidate(results,title,region){
+  if(!Array.isArray(results)||!results.length)return null;
+  const norm=s=>String(s||"").replace(/\s+/g,"").toLowerCase();
+  const t=norm(title);if(!t)return null;
+  const country=region==="大陆剧"?"CN":region==="韩剧"?"KR":region==="美剧"?"US":"";
+  const badGenres=new Set([16,10764,10767,10763]); // 排除动画/综艺/脱口秀/新闻
+  const valid=results.filter(r=>r&&r.poster_path&&!(r.genre_ids||[]).some(g=>badGenres.has(g)));
+  const byCountry=arr=>{if(!country)return arr;return arr.slice().sort((a,b)=>(b.origin_country||[]).includes(country)-(a.origin_country||[]).includes(country));};
+  // 1) 精确同名（中文名或原名）
+  const exact=valid.filter(r=>norm(r.name)===t||norm(r.original_name)===t);
+  if(exact.length)return byCountry(exact)[0];
+  // 2) 标题互相包含的模糊匹配
+  const fuzzy=valid.filter(r=>{const n=norm(r.name),o=norm(r.original_name);return n&&(n.includes(t)||t.includes(n)||o.includes(t)||t.includes(o));});
+  if(fuzzy.length)return byCountry(fuzzy)[0];
+  return null;
+}
+async function fetchTvCoverByTitle(title,region){
+  const key=state.settings.tmdbKey;if(!key||!title)return "";
+  try{
+    const u=tmdbUrl("/search/tv",{query:title,page:1,include_adult:false});
+    const r=await fetch(u,{headers:{"Accept":"application/json"}});
+    if(!r.ok)return "";
+    const d=await r.json();
+    const cand=pickTvCoverCandidate(d.results||[],title,region);
+    if(cand&&cand.poster_path)return "https://images.tmdb.org/t/p/w342"+cand.poster_path;
+  }catch(e){}
+  return "";
+}
+function hydrateMissingTvCovers(box){
+  if(!box||!state.settings.tmdbKey)return;
+  const tasks=[];
+  $$("#dayDetail .dp-card[data-show^='tmdb-']",box).forEach(card=>{
+    const key=card.getAttribute("data-show")||"";
+    const poster=card.querySelector(".dp-poster");
+    if(!poster||poster.querySelector("img"))return; // 已有封面图
+    if(_tvCoverBusy.has(key))return;
+    const nameEl=card.querySelector(".dp-name");
+    const title=(nameEl&&nameEl.textContent||"").trim();
+    if(!title)return;
+    const it=(state.tvAutoCache&&Array.isArray(state.tvAutoCache.items)?state.tvAutoCache.items:[]).find(x=>x.id===key);
+    if(it&&it.poster)return; // 缓存已有，渲染层应已出图
+    _tvCoverBusy.add(key);
+    tasks.push({key,title,poster,region:it?it.tvRegion:""});
+  });
+  if(!tasks.length)return;
+  let idx=0;
+  const worker=async()=>{
+    while(idx<tasks.length){
+      const t=tasks[idx++];
+      try{
+        const url=await fetchTvCoverByTitle(t.title,t.region);
+        if(url){
+          const it=(state.tvAutoCache&&Array.isArray(state.tvAutoCache.items)?state.tvAutoCache.items:[]).find(x=>x.id===t.key);
+          if(it){it.poster=url;it.posterSource="tmdb-search";save("zc_tv_auto_cache_v6",state.tvAutoCache);}
+          mergeTmdbCache(t.key,{poster:url,title:t.title});save("zc_tmdb_cache",state.tmdbCache);
+          if(t.poster.isConnected){
+            const ph=t.poster.querySelector(".dp-ph");
+            const img=document.createElement("img");
+            img.src=url;img.loading="lazy";img.referrerPolicy="no-referrer";img.dataset.title=t.title;
+            img.onerror=function(){tvCoverError(img);};
+            if(ph)ph.replaceWith(img);else t.poster.insertBefore(img,t.poster.firstChild);
+          }
+        }
+      }catch(e){}
+      await new Promise(r=>setTimeout(r,150));
+    }
+  };
+  Promise.all(Array.from({length:Math.min(3,tasks.length)},worker));
+}
+// 真人剧封面图加载失败：隐藏裂图并补首字占位（动漫走 animeCoverError，互不影响）
+window.tvCoverError=function(img){
+  if(!img)return;
+  img.style.display="none";
+  const p=img.parentNode;
+  if(p&&!p.querySelector(".dp-ph")){
+    const s=document.createElement("span");s.className="dp-ph";
+    s.textContent=String(img.dataset.title||"剧").replace(/^[\s\[]+|[\s\]]+$/g,"").slice(0,1)||"剧";
+    p.appendChild(s);
+  }
+};
 function renderVipList(){
   const box=$("#vipList");if(!box)return;
   const list=Array.isArray(state.vipSchedule)?state.vipSchedule:[];
@@ -1660,7 +1742,7 @@ function tvRegionMeta(r){
 function tvDayCardHtml(it){
   const id=it.id;const followed=isFollowing(id);
   const poster=it.poster
-    ?'<img src="'+it.poster+'" loading="lazy" onerror="this.style.display=\'none\'">'
+    ?'<img src="'+it.poster+'" loading="lazy" referrerpolicy="no-referrer" data-title="'+esc(it.title)+'" onerror="tvCoverError(this)">'
     :'<span class="dp-ph" style="background:'+(it.color||gradientFor(it.title))+'">'+esc((it.title||"剧").slice(0,1))+'</span>';
   const ep=it.epLabel?'<span class="dp-ep">'+esc(it.epLabel)+'</span>':"";
   const dateTxt=it.airDate?String(it.airDate).replace(/-/g,"/")+" "+(it.kind==="last"?"最近更新":"更新"):"热播中";
@@ -1826,7 +1908,7 @@ function eventCardHtml(e){
 // 截图二模板：封面在上、剧名与更新时间在下的竖排海报卡
 function dayCardHtml(e){
   const s=getShow(e.showId);const followed=isFollowing(e.showId);
-  const poster=(s&&s.poster)?'<img src="'+s.poster+'" loading="lazy" onerror="this.style.display=\'none\'">':'<span class="dp-ph" style="background:'+(s?s.color:gradientFor(e.title))+'">'+esc((s?s.title:e.title).slice(0,1))+'</span>';
+  const poster=(s&&s.poster)?'<img src="'+s.poster+'" loading="lazy" referrerpolicy="no-referrer" data-title="'+esc(s.title||e.title)+'" onerror="tvCoverError(this)">':'<span class="dp-ph" style="background:'+(s?s.color:gradientFor(e.title))+'">'+esc((s?s.title:e.title).slice(0,1))+'</span>';
   const ds=String(e.date||"").replace(/-/g,"/");
   const sub=(e.epLabel?'<span class="dp-ep">'+esc(e.epLabel)+'</span>':'')+esc(ds)+(e.time?(" "+esc(e.time)):"")+" 更新";
   return '<div class="dp-card'+(followed?' followed':'')+'" data-show="'+e.showId+'" title="'+esc(e.title)+'">'
@@ -1995,6 +2077,7 @@ function renderDayDetail(){
   });
   hydrateVipCovers(box);
   hydrateMissingCovers(box);
+  hydrateMissingTvCovers(box);
 }
 function coverHtml(s){
   const t=(s&&s.title)||"?";
