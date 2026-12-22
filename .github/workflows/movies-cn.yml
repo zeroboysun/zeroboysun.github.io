@@ -21,8 +21,11 @@ jobs:
           node - <<'NODE'
           const fs = require('fs');
           const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
-          const HEADERS = { 'User-Agent': UA, 'Referer': 'https://m.maoyan.com/', 'Accept': 'application/json' };
-          async function getJson(url, retry = 2) {
+          const HEADERS = { 'User-Agent': UA, 'Referer': 'https://m.maoyan.com/', 'Accept': 'application/json', 'Accept-Language': 'zh-CN,zh;q=0.9' };
+          const NOW_MAX = 120, COMING_MAX = 300;
+          const sleep = ms => new Promise(r => setTimeout(r, ms));
+          const jitter = ms => ms + Math.floor(Math.random() * 180);
+          async function getJson(url, retry = 3, validate) {
             let lastErr;
             for (let i = 0; i <= retry; i++) {
               try {
@@ -31,22 +34,89 @@ jobs:
                 const r = await fetch(url, { headers: HEADERS, signal: ctrl.signal });
                 clearTimeout(t);
                 if (!r.ok) throw new Error('HTTP ' + r.status);
-                return await r.json();
-              } catch (e) { lastErr = e; await new Promise(res => setTimeout(res, 1500 * (i + 1))); }
+                const j = await r.json();
+                if (validate && !validate(j)) throw new Error('EMPTY_BUSINESS');
+                return j;
+              } catch (e) { lastErr = e; await sleep(jitter(900 * (i + 1))); }
             }
             throw lastErr;
           }
-          const normNow = m => ({ id: String(m.id || ''), title: m.nm || '', poster: m.img || '', score: m.sc ? Number(m.sc) : 0, releaseDate: m.rt || '', comingTitle: m.comingTitle || '', showInfo: m.showInfo || '', wish: m.wish || 0, star: m.star || '', version: m.version || '' });
-          const normComing = m => ({ id: String(m.id || ''), title: m.nm || '', poster: m.img || '', score: m.sc ? Number(m.sc) : 0, releaseDate: m.rt || '', comingTitle: m.comingTitle || '', showInfo: '', wish: m.wish || 0, star: m.star || '', version: '' });
+          function cleanVersion(v) {
+            return String(v || '').replace(/v?(d)s*d/gi, '$1D').replace(/imax/gi, 'IMAX').replace(/dolby/gi, 'Dolby').replace(/s+/g, ' ').trim();
+          }
+          const normNowDetail = dm => ({ id: String(dm.id || ''), title: dm.nm || '', poster: dm.img || '', score: dm.sc ? Number(dm.sc) : 0, releaseDate: dm.rt || '', comingTitle: '', showInfo: cleanVersion(dm.version), wish: dm.wish || 0, star: dm.star || '', version: cleanVersion(dm.version), cat: dm.cat || '', dur: dm.dur || 0, overview: dm.dra || '', pubDesc: dm.pubDesc || '' });
+          const normNowHome = m => ({ id: String(m.id || ''), title: m.nm || '', poster: m.img || '', score: m.sc ? Number(m.sc) : 0, releaseDate: m.rt || '', comingTitle: m.comingTitle || '', showInfo: m.showInfo || cleanVersion(m.version), wish: m.wish || 0, star: m.star || '', version: cleanVersion(m.version), cat: m.cat || '', dur: m.dur || 0, overview: m.dra || '', pubDesc: m.pubDesc || '' });
+          const normComing = m => ({ id: String(m.id || ''), title: m.nm || '', poster: m.img || '', score: m.sc ? Number(m.sc) : 0, releaseDate: m.rt || '', comingTitle: m.comingTitle || '', showInfo: '', wish: m.wish || 0, star: m.star || '', version: cleanVersion(m.version), cat: m.cat || '', dur: m.dur || 0, overview: m.dra || '', pubDesc: m.pubDesc || '' });
           (async () => {
             const result = { fetchedAt: new Date().toISOString(), source: 'maoyan', now: [], coming: [] };
-            try { const now = await getJson('https://m.maoyan.com/ajax/movieOnInfoList?token='); result.now = (now.movieList || []).slice(0, 20).map(normNow).filter(x => x.title); console.log('now:', result.now.length); }
-            catch (e) { console.error('now failed:', e.message); }
-            try { const coming = await getJson('https://m.maoyan.com/ajax/comingList?ci=1&token=&limit=20'); result.coming = (coming.coming || []).slice(0, 20).map(normComing).filter(x => x.title); console.log('coming:', result.coming.length); }
-            catch (e) { console.error('coming failed:', e.message); }
+            try {
+              const home = await getJson('https://m.maoyan.com/ajax/movieOnInfoList?token=', 4, j => Array.isArray(j.movieIds) && j.movieIds.length > 0);
+              const ids = (home.movieIds || []).map(String).filter(Boolean);
+              const map = new Map();
+              (home.movieList || []).forEach(m => { const n = normNowHome(m); if (n.id) map.set(n.id, n); });
+              const missing = ids.filter(id => !map.has(id));
+              const failed = [];
+              for (const id of missing) {
+                try {
+                  const d = await getJson('https://m.maoyan.com/ajax/detailmovie?movieId=' + id, 3, j => j && j.detailMovie && j.detailMovie.id);
+                  map.set(String(d.detailMovie.id), normNowDetail(d.detailMovie));
+                } catch (e) { failed.push(id); console.warn('now detail fail', id, e.message); }
+                await sleep(jitter(320));
+              }
+              if (failed.length) {
+                console.log('now second round:', failed.length);
+                await sleep(2500);
+                for (const id of failed) {
+                  try {
+                    const d = await getJson('https://m.maoyan.com/ajax/detailmovie?movieId=' + id, 2, j => j && j.detailMovie && j.detailMovie.id);
+                    map.set(String(d.detailMovie.id), normNowDetail(d.detailMovie));
+                  } catch (e) { console.warn('now detail still fail', id, e.message); }
+                  await sleep(jitter(650));
+                }
+              }
+              result.now = ids.map(id => map.get(id)).filter(Boolean).filter(x => x.title);
+              if (!result.now.length) result.now = [...map.values()].filter(x => x.title);
+              if (result.now.length > NOW_MAX) result.now = result.now.slice(0, NOW_MAX);
+              console.log('now:', result.now.length, '/ ids', ids.length, '(home', (home.movieList || []).length, ')');
+            } catch (e) { console.error('now fetch failed:', e.message); }
+            await sleep(2500);
+            try {
+              const home = await getJson('https://m.maoyan.com/ajax/comingList?ci=1&token=&limit=20', 4, j => Array.isArray(j.movieIds) && j.movieIds.length > 0);
+              const ids = (home.movieIds || []).map(String).filter(Boolean);
+              const map = new Map();
+              (home.coming || []).forEach(m => { const n = normComing(m); if (n.id) map.set(n.id, n); });
+              const batches = [];
+              for (let i = 0; i < ids.length; i += 12) batches.push(ids.slice(i, i + 12));
+              const failedBatches = [];
+              for (let bi = 0; bi < batches.length; bi++) {
+                const batch = batches[bi];
+                try {
+                  const d = await getJson('https://m.maoyan.com/ajax/moreComingList?token=&movieIds=' + batch.join(','), 3, j => Array.isArray(j.coming) && j.coming.length > 0);
+                  (d.coming || []).forEach(m => { const n = normComing(m); if (n.id) map.set(n.id, n); });
+                } catch (e) { failedBatches.push(batch); console.warn('coming batch fail', bi, e.message); }
+                await sleep(jitter(320));
+              }
+              if (failedBatches.length) {
+                console.log('coming second round batches:', failedBatches.length);
+                await sleep(2500);
+                for (const batch of failedBatches) {
+                  try {
+                    const d = await getJson('https://m.maoyan.com/ajax/moreComingList?token=&movieIds=' + batch.join(','), 2, j => Array.isArray(j.coming) && j.coming.length > 0);
+                    (d.coming || []).forEach(m => { const n = normComing(m); if (n.id) map.set(n.id, n); });
+                  } catch (e) { console.warn('coming batch still fail', e.message); }
+                  await sleep(jitter(650));
+                }
+              }
+              result.coming = ids.map(id => map.get(id)).filter(Boolean).filter(x => x.title);
+              if (!result.coming.length) result.coming = [...map.values()].filter(x => x.title);
+              if (result.coming.length > COMING_MAX) result.coming = result.coming.slice(0, COMING_MAX);
+              console.log('coming:', result.coming.length, '/ ids', ids.length, '(home', (home.coming || []).length, ')');
+            } catch (e) { console.error('coming fetch failed:', e.message); }
             if (!result.now.length && !result.coming.length) { console.error('both empty, keep old file'); process.exit(1); }
             fs.writeFileSync('movies-cn.json', JSON.stringify(result, null, 2), 'utf8');
             console.log('written movies-cn.json', fs.statSync('movies-cn.json').size, 'bytes');
+            console.log('sample now:', JSON.stringify(result.now[0] || null).slice(0, 300));
+            console.log('sample coming:', JSON.stringify(result.coming[0] || null).slice(0, 300));
           })();
           NODE
 
