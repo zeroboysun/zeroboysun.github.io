@@ -675,10 +675,11 @@ footer.foot a{color:var(--sub)}
 </div>
 <div class="toast-wrap" id="toastWrap"></div>
 
+<script src="anime-cache.js?v=41"></script>
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261222-v40";
+const APP_VERSION="20261222-v41";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -844,9 +845,9 @@ function bgmDayCardHtml(it,dateKey){
   const id="bgm-"+it.id;
   const followed=isFollowing(id);
   const bgmPoster=(it.images&&it.images.large)?String(it.images.large).replace(/^http:\/\//,"https://"):null;
-  const sc=getAnimeScrape(id);
-  const poster=(sc&&sc.poster)||bgmPoster;
   const title=it.name_cn||it.name||"未命名";
+  const sc=getAnimeScrape(id,title);
+  const poster=(sc&&sc.poster)||bgmPoster;
   const ds=String(dateKey||"").replace(/-/g,"/");
   const score=(it.rating&&it.rating.score)?(" · ★"+it.rating.score):"";
   const sub=esc(ds)+" 更新"+score;
@@ -987,7 +988,7 @@ function mikanDayCardHtml(it,dateKey){
   const sub=esc(ds)+" 更新";
   const rawCover=it.cover||"";
   const cover=rawCover?String(rawCover).replace(/&/g,"&amp;"):"";
-  const sc=getAnimeScrape(id);
+  const sc=getAnimeScrape(id,title);
   const errArg=JSON.stringify(title).replace(/&/g,"&amp;").replace(/"/g,"&quot;");
   let poster;
   if(sc&&sc.poster){
@@ -1118,7 +1119,9 @@ function vipDayCardHtml(it){
   const wdName=["周一","周二","周三","周四","周五","周六","周日"][Number(it.weekday)-1]||"";
   const note=it.note||(it.tier==="SVIP"?"会员抢先看":"会员更新");
   const cached=vipCoverCache[it.title];
-  const cover=it.cover||(it.noCover?"":(cached||""));
+  const bundledVip=(window.ZC_BUNDLED_ANIME&&window.ZC_BUNDLED_ANIME["vip-builtin-"+it.title])||null;
+  const bundledCover=(bundledVip&&bundledVip.p)||"";
+  const cover=bundledCover||it.cover||(it.noCover?"":(cached||""));
   const img=cover
     ? '<img class="vip-img" src="'+esc(cover)+'" data-vip-title="'+esc(it.title)+'" data-vip-primary="'+esc(cover)+'" data-vip-tmdb="'+(it.tmdbId||"")+'" alt="" loading="eager" referrerpolicy="no-referrer" onerror="vipImgError(this)">'
     : (it.noCover
@@ -1203,7 +1206,9 @@ function openVipModal(it){
   const p=VIP_PLATFORMS[it.platform]||VIP_PLATFORMS.tencent;
   const wdName=["周一","周二","周三","周四","周五","周六","周日"][Number(it.weekday)-1]||"";
   const tierLabel=vipTierLabel(it);
-  const cover=it.cover||(vipCoverCache[it.title]||"");
+  const bundledVipM=(window.ZC_BUNDLED_ANIME&&window.ZC_BUNDLED_ANIME["vip-builtin-"+it.title])||null;
+  const bundledCoverM=(bundledVipM&&bundledVipM.p)||"";
+  const cover=bundledCoverM||it.cover||(vipCoverCache[it.title]||"");
   // 始终保留首字渐变底层：封面加载成功时被图片盖住，失败/无图时露出，避免弹窗顶部纯黑
   const heroPh='<div class="ph" style="background:linear-gradient(135deg,'+p.color+',#141826)">'+esc(String(it.title).slice(0,1))+'</div>';
   const heroImg=cover
@@ -1238,6 +1243,9 @@ const VIP_HERO_IMG_CSS="position:absolute;inset:0;width:100%;height:100%;object-
 async function hydrateVipModalHero(it){
   const hero=$("#modalBox .modal-hero");
   if(!hero)return;
+  // v41：内置同源 dataURL 封面已固化，不再在线替换，避免手机弱网闪烁/失败
+  const bv=(window.ZC_BUNDLED_ANIME&&window.ZC_BUNDLED_ANIME["vip-builtin-"+it.title]);
+  if(bv&&bv.p){const ex=hero.querySelector("img");if(ex)ex.src=bv.p;return;}
   const url=await resolveVipCoverTmdb(it);
   if(!$("#modalMask").classList.contains("show")||!hero.isConnected)return;
   let img=hero.querySelector("img");
@@ -1700,7 +1708,7 @@ async function ensureAnimeTmdbOverview(modalId,title,ovEl){
       tmdbId:info.tmdbId||ex.tmdbId||0,
       imdbId:info.imdbId||ex.imdbId||"",
       title:info.title||title,
-      poster:info.poster||ex.poster||null,
+      poster:info.poster||(ex._bundled?null:ex.poster)||null,
       overview:info.overview,
       rating:info.rating||ex.rating||0,
       mediaType:info.mediaType||ex.mediaType||"tv",
@@ -1863,8 +1871,11 @@ function hydrateAnimeTmdbCovers(box){
         if(cardKey){
           try{
             const ex=getAnimeScrape(cardKey)||{};
-            state.animeScrape[cardKey]=Object.assign({},ex,{poster:url,bgmId:bgmId||ex.bgmId||0,matched:1,ts:Date.now()});
-            save("zc_anime_scrape",state.animeScrape);
+            // v41：内置同源 dataURL 已随 anime-cache.js 固化，不再复制进 localStorage（避免占满配额）
+            if(!ex._bundled){
+              state.animeScrape[cardKey]=Object.assign({},ex,{poster:url,bgmId:bgmId||ex.bgmId||0,matched:1,ts:Date.now()});
+              save("zc_anime_scrape",state.animeScrape);
+            }
           }catch(e){}
         }
       }else{
@@ -3041,8 +3052,18 @@ function openAnimeModal(id){
     if(it)s=mikanToShow(it);
     extUrl=(s&&s.url)||("https://mikanime.tv/Home/Bangumi/"+rawId);
   }
-  if(!s){toast("动漫数据不存在");return;}
-  const sc=getAnimeScrape(id);
+  // v41：手机端日历源加载失败时，用同源内置缓存构造最小条目，保证弹窗可开、封面简介可见
+  if(!s){
+    const b0=getAnimeScrape(id);
+    if(b0&&(b0.poster||b0.title)){
+      s={title:b0.title||id,poster:b0.poster||null,overview:b0.overview||"",
+        rating:b0.rating||0,url:extUrl,status:"连载中",color:gradientFor(b0.title||id),
+        firstAir:"",episodes:0,genre:"动画",region:"动漫"};
+    }else{
+      toast("动漫数据不存在");return;
+    }
+  }
+  const sc=getAnimeScrape(id,s.title);
   const followed=isFollowing(id);
   const poster=(sc&&sc.poster)||s.poster||null;
   const heroPh=poster?"":('<div class="ph" style="background:'+(s.color||gradientFor(s.title))+'">'+esc((s.title||"番").slice(0,1))+'</div>');
@@ -3286,7 +3307,37 @@ async function fetchMikanSummary(mid,ovEl,modalId){
 /* ================= 动漫 TMDB 批量刮削（封面 / 简介 / IMDb 编号） ================= */
 const ANIME_SCRAPE_TTL=30*24*3600*1000;    // 成功记录缓存 30 天
 const ANIME_SCRAPE_MISS_TTL=7*24*3600*1000; // 未匹配记录缓存 7 天
-function getAnimeScrape(key){
+function bundledAnimeByTitle(title){
+  const B=window.ZC_BUNDLED_ANIME;
+  if(!B||!title)return null;
+  const nt=normAnimeTitle(title);
+  if(!nt)return null;
+  // 先精确 key 已由调用方处理；这里做标题归一化兜底
+  let best=null,bestScore=0;
+  for(const k in B){
+    const e=B[k];
+    if(!e||!e.t)continue;
+    const et=normAnimeTitle(e.t);
+    if(!et)continue;
+    if(et===nt)return e;
+    if(et.length>=4&&nt.length>=4&&(et.includes(nt)||nt.includes(et))){
+      const sc=Math.min(et.length,nt.length)/Math.max(et.length,nt.length);
+      if(sc>bestScore){bestScore=sc;best=e;}
+    }
+  }
+  return bestScore>=0.8?best:null;
+}
+function getAnimeScrape(key,title){
+  // v41：同源内置缓存（封面 dataURL + 简介），手机免代理、不依赖本地缓存
+  const B=window.ZC_BUNDLED_ANIME;
+  if(B){
+    let b=B[key];
+    if(!b&&title)b=bundledAnimeByTitle(title);
+    if(b){
+      return {poster:b.p||"",overview:b.o||"",title:b.t||"",rating:b.r||0,
+        bgmId:b.bgm||0,tmdbId:b.tmdb||0,imdbId:b.imdb||"",matched:1,ts:Date.now(),_bundled:1};
+    }
+  }
   const r=state.animeScrape[key];
   if(!r)return null;
   const ttl=r.miss?ANIME_SCRAPE_MISS_TTL:ANIME_SCRAPE_TTL;
