@@ -760,7 +760,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261223-v56";
+const APP_VERSION="20261223-v57";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -3071,10 +3071,10 @@ function openMovieModal(id){
   const heroImg=m.poster||"";
   const heroBg=heroImg?('style="background-image:url('+heroImg+')"'):'';
   const heroPh=heroImg?'':'<div class="ph" style="background:linear-gradient(135deg,var(--pri),var(--pri2))">'+esc((m.title||"影").slice(0,1))+'</div>';
+  const dateChip=(m.comingTitle&&m.comingTitle!==m.releaseDate)?m.comingTitle:(m.releaseDate||m.comingTitle||"");
   const chips=[
     m.score?'<span class="chip" style="color:var(--gold)">★ '+m.score+'</span>':'',
-    m.comingTitle?'<span class="chip" style="color:var(--pri2)">'+esc(m.comingTitle)+'</span>':'',
-    m.releaseDate?'<span class="chip">'+esc(m.releaseDate)+'</span>':'',
+    dateChip?'<span class="chip" style="color:var(--pri2)">'+esc(dateChip)+'</span>':'',
     m.cat?'<span class="chip" style="color:var(--pri2)">'+esc(m.cat)+'</span>':'',
     m.dur?'<span class="chip">'+esc(m.dur)+' 分钟</span>':'',
     m.version?'<span class="chip">'+esc(m.version)+'</span>':''
