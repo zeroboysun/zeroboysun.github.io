@@ -415,20 +415,6 @@ footer.foot a{color:var(--sub)}
   .vip-platform{font-size:9px;padding:2px 5px}.vip-tier{font-size:9px;padding:2px 5px}
   .vip-ph{font-size:28px}.vip-time{font-size:10px}.vip-note{font-size:9px}
 }
-.email-sub-bar{margin:14px 0 4px;padding:14px 16px;border:1px solid rgba(255,154,60,.30);border-radius:14px;background:linear-gradient(135deg,rgba(255,94,126,.10),rgba(255,154,60,.08))}
-.esb-head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
-.esb-ico{font-size:22px;line-height:1}
-.esb-text{display:flex;flex-direction:column;gap:2px;min-width:0}
-.esb-text b{font-size:14.5px;color:var(--txt)}
-.esb-text small{font-size:12px;color:var(--sub);line-height:1.4}
-.esb-form{display:flex;gap:10px;flex-wrap:wrap}
-.esb-form input{flex:1;min-width:180px;height:42px;padding:0 14px;border-radius:11px;border:1px solid var(--line);background:var(--bg2);color:var(--txt);font-size:14px;outline:none}
-.esb-form input:focus{border-color:var(--pri2)}
-.esb-form .btn{height:42px;padding:0 22px;white-space:nowrap}
-.esb-msg{font-size:12.5px;margin-top:8px;color:var(--green);line-height:1.5}
-.esb-msg.err{color:var(--red)}
-.esb-msg:empty{display:none}
-@media(max-width:560px){.esb-form{flex-direction:column}.esb-form input,.esb-form .btn{width:100%}.esb-form .btn{height:44px}}
 </style>
 </head>
 <body>
@@ -511,20 +497,6 @@ footer.foot a{color:var(--sub)}
         <option value="done">已看完</option>
         <option value="plan">想看</option>
       </select>
-    </div>
-    <div class="email-sub-bar" id="emailSubBar">
-      <div class="esb-head">
-        <span class="esb-ico">📧</span>
-        <div class="esb-text">
-          <b>订阅剧集更新推送</b>
-          <small>输入邮箱即可，剧集更新时邮件通知你（每日汇总）</small>
-        </div>
-      </div>
-      <div class="esb-form">
-        <input type="email" id="emailSubInput" placeholder="输入你的邮箱地址" autocomplete="email" inputmode="email">
-        <button class="btn primary" id="emailSubBtn" type="button">订阅</button>
-      </div>
-      <div class="esb-msg" id="emailSubMsg"></div>
     </div>
     <div class="show-grid" id="followGrid"></div>
   </section>
@@ -708,7 +680,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261222-v44";
+const APP_VERSION="20261222-v45";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -2747,47 +2719,6 @@ function renderFollowing(){
   bindCardEvents(grid);
   ensureShowRegions(list);
 }
-
-/* ================= 邮箱订阅（极简：仅邮箱；Supabase 直写优先，本地降级） ================= */
-const EMAIL_SUB_CONFIG={supabaseUrl:"",supabaseAnonKey:"",table:"email_subscribers"};
-const EMAIL_SUB_LS="zc_email_subscribers";
-function emailSubLocal(){return load(EMAIL_SUB_LS,[]);}
-function emailSubSaveLocal(arr){save(EMAIL_SUB_LS,arr);}
-function emailSubValid(e){return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);}
-async function emailSubSubmit(email){
-  const cfg=EMAIL_SUB_CONFIG;
-  if(cfg.supabaseUrl&&cfg.supabaseAnonKey){
-    const url=cfg.supabaseUrl.replace(/\/$/,"")+"/rest/v1/"+cfg.table;
-    const res=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json",apikey:cfg.supabaseAnonKey,Authorization:"Bearer "+cfg.supabaseAnonKey,Prefer:"return=minimal"},body:JSON.stringify({email:email,source:"website",created_at:new Date().toISOString()})});
-    if(!res.ok){const t=await res.text().catch(()=>"");throw new Error("HTTP "+res.status+" "+String(t).slice(0,120));}
-    return "cloud";
-  }
-  const arr=emailSubLocal();
-  if(!arr.some(x=>String(x.email).toLowerCase()===email.toLowerCase())){arr.push({email:email,createdAt:new Date().toISOString(),source:"local"});emailSubSaveLocal(arr);}
-  return "local";
-}
-(function initEmailSub(){
-  const input=$("#emailSubInput"),btn=$("#emailSubBtn"),msg=$("#emailSubMsg");
-  if(!input||!btn)return;
-  const setMsg=(t,err)=>{msg.textContent=t||"";msg.className="esb-msg"+(err?" err":"");};
-  const local=emailSubLocal();
-  if(local.length){input.value=local[local.length-1].email;setMsg("本浏览器已登记 "+local.length+" 个邮箱；正式群发需站长配置邮件后端。");}
-  btn.onclick=async()=>{
-    const email=input.value.trim();
-    if(!emailSubValid(email)){setMsg("请输入正确的邮箱地址",true);input.focus();return;}
-    btn.disabled=true;const old=btn.textContent;btn.textContent="订阅中…";
-    try{
-      const mode=await emailSubSubmit(email);
-      if(mode==="cloud"){setMsg("订阅成功！剧集更新会发送到 "+email);toast("订阅成功","ok");}
-      else{setMsg("已在本浏览器登记 "+email+"；站长配置邮件后端后将自动推送。");toast("已保存到本浏览器","ok");}
-      input.value="";
-    }catch(e){
-      setMsg("订阅失败："+(e&&e.message?e.message:"网络错误")+"，可稍后重试",true);
-      toast("订阅失败","err");
-    }finally{btn.disabled=false;btn.textContent=old;}
-  };
-  input.addEventListener("keydown",e=>{if(e.key==="Enter")btn.click();});
-})();
 
 /* ================= 渲染：发现 ================= */
 function renderDiscover(){
