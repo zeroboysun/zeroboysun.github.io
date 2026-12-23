@@ -90,13 +90,33 @@ jobs:
             }
             return all;
           }
+          // 抓猫眼榜单（board/1 国内票房榜=热映；board/6 最受期待榜=待映），返回 id -> 名次（SSR 直出）
+          async function fetchBoard(boardId) {
+            const map = new Map();
+            try {
+              const html = await getText('https://www.maoyan.com/board/' + boardId);
+              const blocks = html.split('<dd').slice(1);
+              let rank = 0;
+              for (const b of blocks) {
+                const idM = b.match(/\/films\/(\d+)/);
+                if (!idM) continue;
+                rank++;
+                if (!map.has(idM[1])) map.set(idM[1], rank);
+              }
+              console.log('board', boardId, 'ranked', map.size);
+            } catch (e) { console.warn('board', boardId, 'fail', e.message); }
+            return map;
+          }
           (async () => {
             const result = { fetchedAt: new Date().toISOString(), source: 'maoyan-pc', now: [], coming: [] };
             // 热映 showType=1 约 43 部 / 3 页；即将上映 showType=2 约 94 部 / 6 页
             const nowRaw = await fetchType(1, 4);
             const comingRaw = await fetchType(2, 7);
-            result.now = nowRaw.map(x => ({ id: x.id, title: x.title, poster: x.poster, score: x.score || 0, releaseDate: x.release || '', comingTitle: '', showInfo: '', wish: 0, star: x.star || '', version: '', cat: x.cat || '', dur: 0, overview: '', pubDesc: '' }));
-            result.coming = comingRaw.map(x => ({ id: x.id, title: x.title, poster: x.poster, score: x.score || 0, releaseDate: x.release || '', comingTitle: x.release || '', showInfo: '', wish: 0, star: x.star || '', version: '', cat: x.cat || '', dur: 0, overview: '', pubDesc: '' }));
+            // 榜单名次：热映取国内票房榜(board/1)，待映取最受期待榜(board/6)
+            const nowBoard = await fetchBoard(1);
+            const comingBoard = await fetchBoard(6);
+            result.now = nowRaw.map(x => ({ id: x.id, title: x.title, poster: x.poster, score: x.score || 0, releaseDate: x.release || '', comingTitle: '', showInfo: '', wish: 0, star: x.star || '', version: '', cat: x.cat || '', dur: 0, overview: '', pubDesc: '', boxRank: nowBoard.has(x.id) ? nowBoard.get(x.id) : null, wishRank: null }));
+            result.coming = comingRaw.map(x => ({ id: x.id, title: x.title, poster: x.poster, score: x.score || 0, releaseDate: x.release || '', comingTitle: x.release || '', showInfo: '', wish: 0, star: x.star || '', version: '', cat: x.cat || '', dur: 0, overview: '', pubDesc: '', boxRank: null, wishRank: comingBoard.has(x.id) ? comingBoard.get(x.id) : null }));
             console.log('now:', result.now.length, 'coming:', result.coming.length);
             // 完整性保护：海外/数据中心 IP 被风控时页数会明显偏少，此时保留旧文件，绝不劣化覆盖
             if (result.now.length < 20 || result.coming.length < 40) {
