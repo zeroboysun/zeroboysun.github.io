@@ -760,7 +760,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261223-v57";
+const APP_VERSION="20261223-v58";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -2750,7 +2750,7 @@ function showCard(s){
   const f=state.following[s.id]||{};
   const next=nextAirOf(s);
   const watched=f.watched||0;
-  const total=s.episodes||0;
+  const total=effectiveFollowTotal(f,s); // v58：优先追剧进度里的总集数(f.total)，其次刮削/源集数，避免网格恒显 0 集
   const pct=total?Math.min(100,Math.round(watched/total*100)):0;
   const statusMap={watching:["watching","在追"],done:["done","已看完"],plan:["","想看"]};
   const[sc,sl]=statusMap[f.status]||["","在追"];
@@ -2786,9 +2786,58 @@ async function ensureShowRegions(list){
   }));
   if(state.view==="following")renderFollowing();
 }
+// v58：把动漫刮削缓存（海报/总集数/简介/评分/编号）套到追剧网格卡片上，避免网格只显示首字占位与 0 集
+function enrichShowFromScrape(s){
+  if(!s||!s.id)return s;
+  const sc=getAnimeScrape(s.id,s.title);
+  if(!sc)return s;
+  const c=Object.assign({},s);
+  if(!c.poster&&sc.poster)c.poster=sc.poster;
+  if(!c.episodes&&Number(sc.episodes))c.episodes=Number(sc.episodes);
+  if(!c.rating&&sc.rating)c.rating=sc.rating;
+  if(!c.overview&&sc.overview)c.overview=sc.overview;
+  if(sc.tmdbId&&!c.tmdbId)c.tmdbId=sc.tmdbId;
+  if(sc.imdbId&&!c.imdbId)c.imdbId=sc.imdbId;
+  return c;
+}
+const followHydrateTried=new Set(); // v58：会话内已尝试补全的追剧卡片，避免重渲染反复请求
+const followHydrateBusy=new Set();
+async function hydrateFollowingAnime(list){
+  const targets=list.filter(s=>/^(bgm-|mikan-)/.test(s.id)&&!followHydrateTried.has(s.id)&&!followHydrateBusy.has(s.id));
+  if(!targets.length)return;
+  targets.forEach(s=>{followHydrateTried.add(s.id);followHydrateBusy.add(s.id);});
+  let coverChanged=false;
+  await Promise.allSettled(targets.map(async s=>{
+    const sc=getAnimeScrape(s.id,s.title)||{};
+    // 1) 封面：源图/缓存都缺时，TMDB 标题搜索 → Bangumi 回退，结果写回刮削缓存
+    if(!s.poster&&!sc.poster){
+      let url="";let bgmId=0;
+      try{url=await resolveVipCoverTmdb({title:s.title,tmdbId:sc.tmdbId||undefined});}catch(e){url="";}
+      if(!url){try{const b=await resolveVipCoverBgm(s.title);if(b&&b.url){url=b.url;bgmId=b.id||0;}}catch(e){url="";}}
+      if(url){
+        const ex=getAnimeScrape(s.id)||{};
+        state.animeScrape[s.id]=Object.assign({},ex,{poster:url,bgmId:bgmId||ex.bgmId||0,matched:1,ts:Date.now()});
+        save("zc_anime_scrape",state.animeScrape);
+        coverChanged=true;
+      }
+    }
+    // 2) 总集数：Bangumi 直连优先；已有 IMDb/TMDB 编号走匹配回填（均不覆盖手动值）
+    const f=state.following[s.id]||{};
+    if(!Number(f.total)&&!Number(s.episodes)){
+      if(s.id.startsWith("bgm-")&&s.bgmId){fetchBgmEps(s.bgmId,s.id);}
+      if(sc.imdbId||sc.tmdbId){fetchAnimeEpsByImdb(s.id);}
+    }
+  }));
+  targets.forEach(s=>followHydrateBusy.delete(s.id));
+  if(coverChanged&&state.view==="following")renderFollowing();
+  // 集数为异步回填：延迟再渲染一次，让回填的 f.total/sc.episodes 显示到网格
+  if(state.view==="following"){
+    setTimeout(()=>{if(state.view==="following")renderFollowing();},2600);
+  }
+}
 function renderFollowing(){
   const q=state.followQuery.trim().toLowerCase();
-  let list=Object.keys(state.following).map(getShow).filter(Boolean);
+  let list=Object.keys(state.following).map(getShow).filter(Boolean).map(enrichShowFromScrape);
   if(q)list=list.filter(s=>(s.title+s.orig+s.genre).toLowerCase().includes(q));
   if(state.followGenre){
     const g=state.followGenre;
@@ -2810,6 +2859,7 @@ function renderFollowing(){
   grid.innerHTML=list.map(showCard).join("");
   bindCardEvents(grid);
   ensureShowRegions(list);
+  hydrateFollowingAnime(list);
 }
 
 /* ================= 渲染：发现 ================= */
