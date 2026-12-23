@@ -772,7 +772,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261223-v61";
+const APP_VERSION="20261223-v62";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -2808,7 +2808,8 @@ function enrichShowFromScrape(s){
   const sc=getAnimeScrape(s.id,s.title);
   if(!sc)return s;
   const c=Object.assign({},s);
-  if(!c.poster&&sc.poster)c.poster=sc.poster;
+  // v62：现有海报为空或内置坏图（非 http(s) 链接）时，用刮削缓存里的有效 http 海报覆盖；已是有效 http 则保留，避免坏图遮蔽补全结果（弹窗优先读 scrape.poster 正常，网格此前一直被源记录坏图挡住）
+  if(sc.poster&&/^https?:\/\//i.test(sc.poster)&&!/^https?:\/\//i.test(c.poster||""))c.poster=sc.poster;
   if(!c.episodes&&Number(sc.episodes))c.episodes=Number(sc.episodes);
   if(!c.rating&&sc.rating)c.rating=sc.rating;
   if(!c.overview&&sc.overview)c.overview=sc.overview;
@@ -2834,6 +2835,8 @@ async function hydrateFollowingAnime(list){
         const ex=getAnimeScrape(s.id)||{};
         state.animeScrape[s.id]=Object.assign({},ex,{poster:url,bgmId:bgmId||ex.bgmId||0,matched:1,ts:Date.now()});
         save("zc_anime_scrape",state.animeScrape);
+        // 双保险：同步回写各源缓存记录的海报，避免源记录旧坏图遮蔽补全结果（刷新后由刮削缓存 + enrich 放行兜底）
+        [state.bgmCache,state.tmdbCache,state.mikanCache].forEach(cache=>{if(cache&&cache[s.id]&&typeof cache[s.id]==="object")cache[s.id].poster=url;});
         coverChanged=true;
       }
     }
