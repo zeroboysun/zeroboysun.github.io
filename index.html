@@ -772,7 +772,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261223-v60";
+const APP_VERSION="20261223-v61";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -1959,8 +1959,8 @@ function hydrateAnimeTmdbCovers(box){
       const cardKey=card.getAttribute("data-show")||"";
       const cached=cardKey?getAnimeScrape(cardKey):null;
       let url="";
-      // 1) 弹窗/刮削已成功拿到海报：直接复用，不再请求
-      if(cached&&cached.poster){url=cached.poster;}
+      // 1) 弹窗/刮削已成功拿到海报：直接复用，不再请求（内置 dataURL 坏图不视为有效封面）
+      if(cached&&cached.poster&&/^https?:\/\//i.test(cached.poster)){url=cached.poster;}
       // 2) IMDb/TMDB 优先：有 tmdbId 按编号直取；否则标题搜索 TMDB
       if(!url){
         const tmdbId=cached&&cached.tmdbId?cached.tmdbId:0;
@@ -2825,8 +2825,8 @@ async function hydrateFollowingAnime(list){
   let coverChanged=false;
   await Promise.allSettled(targets.map(async s=>{
     const sc=getAnimeScrape(s.id,s.title)||{};
-    // 1) 封面：源图/缓存都缺时，TMDB/IMDb 优先（编号直取/标题搜索）→ Bangumi 兜底，结果写回刮削缓存
-    if(!s.poster&&!sc.poster){
+    // 1) 封面：空封面，或内置固化的 dataURL 坏图（非 http(s) 链接）时，TMDB/IMDb 优先（编号直取/标题搜索）→ Bangumi 兜底，结果写回刮削缓存
+    if(!/^https?:\/\//i.test(s.poster||"")){
       let url="";let bgmId=0;
       try{url=await resolveVipCoverTmdb({title:s.title,tmdbId:sc.tmdbId||undefined});}catch(e){url="";}
       if(!url){try{const b=await resolveVipCoverBgm(s.title);if(b&&b.url){url=b.url;bgmId=b.id||0;}}catch(e){url="";}}
@@ -3808,13 +3808,27 @@ window.animeCoverError=function(img,fallback){
 };
 window.followCoverError=function(img){
   if(!img)return;
-  try{
-    const id=img.dataset.id||"";
-    const title=img.dataset.title||"";
-    const sc=getAnimeScrape(id,title)||{};
-    if(!img.dataset.fb&&sc.poster&&sc.poster!==img.src){img.dataset.fb="1";img.src=sc.poster;return;}
-  }catch(e){}
-  img.style.display="none";
+  const id=img.dataset.id||"";
+  const title=img.dataset.title||"";
+  // 已重解析过仍失败：隐藏裂图，留首字占位
+  if(img.dataset.rehydrated==="1"){img.style.display="none";return;}
+  img.dataset.rehydrated="1";
+  (async()=>{
+    let url="";
+    try{url=await resolveVipCoverTmdb({title:title});}catch(e){url="";}
+    // TMDB 返回与当前裂图相同的链接（仍是坏图）时，继续走 Bangumi 兜底
+    if(!url||url===img.src){try{const b=await resolveVipCoverBgm(title);if(b&&b.url&&b.url!==img.src)url=b.url;}catch(e){url="";}}
+    if(url&&/^https?:\/\//i.test(url)&&img.isConnected){
+      img.src=url;
+      try{
+        const ex=getAnimeScrape(id)||{};
+        state.animeScrape[id]=Object.assign({},ex,{poster:url,matched:1,ts:Date.now()});
+        save("zc_anime_scrape",state.animeScrape);
+      }catch(e){}
+      return;
+    }
+    img.style.display="none";
+  })();
 };
 function closeModal(){$("#modalMask").classList.remove("show");_openModalId=null;}
 // v53：点击卡片但 openShow 未能打开弹窗时的最终兜底——用卡片 DOM 自带的标题/海报构造可关闭、可重试的弹窗，避免“点了没反应/卡住”
