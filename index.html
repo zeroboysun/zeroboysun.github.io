@@ -772,7 +772,7 @@ footer.foot a{color:var(--sub)}
 <script>
 "use strict";
 /* 版本号：每次部署更新，用于手机端检测缓存旧版并提示刷新 */
-const APP_VERSION="20261223-v62";
+const APP_VERSION="20261228-v63";
 /* ================= 工具函数 ================= */
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
@@ -2808,8 +2808,11 @@ function enrichShowFromScrape(s){
   const sc=getAnimeScrape(s.id,s.title);
   if(!sc)return s;
   const c=Object.assign({},s);
-  // v62：现有海报为空或内置坏图（非 http(s) 链接）时，用刮削缓存里的有效 http 海报覆盖；已是有效 http 则保留，避免坏图遮蔽补全结果（弹窗优先读 scrape.poster 正常，网格此前一直被源记录坏图挡住）
-  if(sc.poster&&/^https?:\/\//i.test(sc.poster)&&!/^https?:\/\//i.test(c.poster||""))c.poster=sc.poster;
+  // v63：源记录海报为空时直接套用刮削缓存海报（含内置 dataURL 好图，不能只认 http）；源记录非空但为坏图（非 http）时，仅用缓存里的有效 http 海报覆盖，避免坏图互相遮蔽
+  if(sc.poster){
+    if(!c.poster){ c.poster=sc.poster; }
+    else if(/^https?:\/\//i.test(sc.poster)&&!/^https?:\/\//i.test(c.poster||"")){ c.poster=sc.poster; }
+  }
   if(!c.episodes&&Number(sc.episodes))c.episodes=Number(sc.episodes);
   if(!c.rating&&sc.rating)c.rating=sc.rating;
   if(!c.overview&&sc.overview)c.overview=sc.overview;
