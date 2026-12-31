@@ -20,7 +20,8 @@ jobs:
         run: |
           node - <<'NODE'
           const fs = require('fs');
-          // 猫眼移动端 ajax 接口（PC 网页版 / piaofang 对数据中心 IP 一律 403，移动端接口 runner 实测 200）
+          // 猫眼移动端 ajax 接口：PC 网页版 / piaofang 对数据中心 IP 一律 403，移动端接口 runner 实测 200。
+          // 注意接口有频率风控（连续几十次后 302 到 verify.meituan.com 验证页），所以只抓必须的列表、逐请求 sleep 限速。
           const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1';
           const HEADERS = {
             'User-Agent': UA,
@@ -53,35 +54,70 @@ jobs:
 
           const num = v => { const n = Number(v); return isFinite(n) ? n : 0; };
           const sep = s => String(s || '').split(/[,，/／]/).map(x => x.trim()).filter(Boolean).join('／');
+          // 列表里 version 是猫眼内部写法（如 "v2d imax"），不是给人看的版本名，留空
+          const ver = v => { const s = String(v || '').trim(); return /^v\d/i.test(s) ? '' : s; };
+
+          function toItem(id, li) {
+            return {
+              id: String(id),
+              title: (li && li.nm) || '',
+              poster: (li && li.img) || '',
+              score: num(li && li.sc) || 0,
+              releaseDate: (li && li.rt) || '',
+              comingTitle: (li && li.comingTitle) || '',
+              showInfo: (li && li.showInfo) || '',
+              wish: num(li && li.wish) || 0,
+              star: sep(li && li.star),
+              version: ver(li && li.version),
+              cat: '',
+              dur: 0,
+              overview: '',
+              pubDesc: '',
+              boxRank: null,
+              wishRank: null,
+            };
+          }
 
           (async () => {
             const result = { fetchedAt: new Date().toISOString(), source: 'maoyan-mobile', now: [], coming: [] };
 
-            // 1) 正在热映：movieIds 全部 id，movieList 只带前 12 条详情
+            // 1) 正在热映：movieOnInfoList 给全部 movieIds + 前 12 条详情；剩余 10 条一批用 moreComingList 补齐
             const onResp = await getJson('https://m.maoyan.com/ajax/movieOnInfoList?token=');
             const nowIds = (onResp.movieIds || []).map(String);
-            const nowListById = new Map();
-            for (const it of (onResp.movieList || [])) nowListById.set(String(it.id), it);
-            console.log('movieOnInfoList ids:', nowIds.length, 'listItems:', nowListById.size);
+            const nowById = new Map();
+            for (const it of (onResp.movieList || [])) nowById.set(String(it.id), it);
+            console.log('now ids:', nowIds.length, 'firstPage:', nowById.size);
+            await sleep(350);
+            let nowBlocked = false;
+            for (let off = 12; off < nowIds.length; off += 10) {
+              const chunk = nowIds.slice(off, off + 10).join(',');
+              try {
+                const r = await getJson('https://m.maoyan.com/ajax/moreComingList?token=&ci=1&limit=10&offset=' + off + '&movieIds=' + chunk);
+                for (const it of (r.coming || [])) nowById.set(String(it.id), it);
+              } catch (e) { console.warn('now more fail at', off, e.message); nowBlocked = true; break; }
+              await sleep(350);
+            }
+            console.log('now loaded:', nowById.size, nowBlocked ? '(blocked)' : '');
 
-            // 2) 即将上映：comingList 第一页 + 全量 movieIds，其余 10 条一页用 moreComingList 翻
+            // 2) 即将上映：comingList 第一页 + 全量 movieIds，其余 moreComingList 每批 10 条
             const comResp = await getJson('https://m.maoyan.com/ajax/comingList?token=&ci=1&limit=10&offset=0');
             const comingIds = (comResp.movieIds || []).map(String);
-            const comingListById = new Map();
-            for (const it of (comResp.coming || [])) comingListById.set(String(it.id), it);
+            const comingById = new Map();
+            for (const it of (comResp.coming || [])) comingById.set(String(it.id), it);
+            console.log('coming ids:', comingIds.length, 'firstPage:', comingById.size);
+            await sleep(350);
+            let comingBlocked = false;
             for (let off = 10; off < comingIds.length; off += 10) {
               const chunk = comingIds.slice(off, off + 10).join(',');
               try {
                 const r = await getJson('https://m.maoyan.com/ajax/moreComingList?token=&ci=1&limit=10&offset=' + off + '&movieIds=' + chunk);
-                const arr = r.coming || [];
-                if (!arr.length) break;
-                for (const it of arr) if (!comingListById.has(String(it.id))) comingListById.set(String(it.id), it);
-              } catch (e) { console.warn('moreComingList fail offset', off, e.message); }
-              await sleep(150);
+                for (const it of (r.coming || [])) comingById.set(String(it.id), it);
+              } catch (e) { console.warn('coming more fail at', off, e.message); comingBlocked = true; break; }
+              await sleep(350);
             }
-            console.log('comingList ids:', comingIds.length, 'listItems:', comingListById.size);
+            console.log('coming loaded:', comingById.size, comingBlocked ? '(blocked)' : '');
 
-            // 3) 最受期待榜（wishRank）：mostExpected 10 条一页，paging.hasMore 翻页（先抓，避免后面补详情被风控影响）
+            // 3) 最受期待榜（wishRank）：mostExpected 10 条一页，paging.hasMore 翻页
             const expectedRank = new Map();
             try {
               for (let off = 0, page = 0; page < 12; off += 10, page++) {
@@ -92,61 +128,20 @@ jobs:
                   if (!expectedRank.has(id)) expectedRank.set(id, expectedRank.size + 1);
                 }
                 if (!arr.length || !(r.paging && r.paging.hasMore)) break;
-                await sleep(150);
+                await sleep(300);
               }
               console.log('mostExpected ranked:', expectedRank.size);
             } catch (e) { console.warn('mostExpected fail', e.message); }
 
-            // 4) 详情补全：只补「正在热映」（类型/时长/简介/版本/上映说明），串行+限速；一旦被风控立即停，回退列表字段
-            const detailById = new Map();
-            let detailOk = 0, detailFail = 0;
-            for (const id of nowIds) {
-              try {
-                const r = await getJson('https://m.maoyan.com/ajax/detailmovie?movieId=' + id, { retry: 0, timeout: 10000 });
-                const d = r && r.detailMovie;
-                if (!d) throw new Error('NO_DETAIL');
-                detailById.set(String(d.id || id), d);
-                detailOk++;
-              } catch (e) {
-                detailFail++;
-                console.warn('detailmovie fail at', id, e.message, '-> 停止补全');
-                break;
-              }
-              await sleep(1200);
-            }
-            console.log('detail now:', detailOk, 'fail:', detailFail);
-
-            function toItem(id, li) {
-              const d = detailById.get(id) || null;
-              return {
-                id: String(id),
-                title: (d && d.nm) || (li && li.nm) || '',
-                poster: (d && d.img) || (li && li.img) || '',
-                score: num(d && d.sc) || num(li && li.sc) || 0,
-                releaseDate: (d && d.rt) || (li && li.rt) || '',
-                comingTitle: (li && li.comingTitle) || '',
-                showInfo: (li && li.showInfo) || '',
-                wish: num(d && d.wish) || num(li && li.wish) || 0,
-                star: sep((d && d.star) || (li && li.star) || ''),
-                version: (d && d.ver) || (li && li.version) || '',
-                cat: sep((d && d.cat) || ''),
-                dur: num(d && d.dur) || 0,
-                overview: String((d && d.dra) || '').replace(/\s+/g, ' ').trim(),
-                pubDesc: (d && d.pubDesc) || '',
-                boxRank: null,
-                wishRank: null,
-              };
-            }
-
-            result.now = nowIds.map(id => toItem(id, nowListById.get(id))).filter(x => x.title);
-            result.coming = comingIds.map(id => toItem(id, comingListById.get(id))).filter(x => x.title);
+            result.now = nowIds.map(id => toItem(id, nowById.get(id))).filter(x => x.title);
+            result.coming = comingIds.map(id => toItem(id, comingById.get(id))).filter(x => x.title);
             // wishRank 只给「即将上映」（最受期待榜是待映片单，别拿去排热映的票房榜）
             for (const m of result.coming) if (expectedRank.has(m.id)) m.wishRank = expectedRank.get(m.id);
 
             console.log('now:', result.now.length, 'coming:', result.coming.length,
-              '| withDetail:', result.now.filter(x => detailById.has(x.id)).length + result.coming.filter(x => detailById.has(x.id)).length);
+              '| wishRank:', result.coming.filter(x => x.wishRank != null).length);
 
-            // 完整性保护：海外/数据中心 IP 被风控时数量会明显偏少，此时保留旧文件，绝不劣化覆盖
+            // 完整性保护：被风控时数量会明显偏少，此时保留旧文件，绝不劣化覆盖
             if (result.now.length < 20 || result.coming.length < 40) {
               console.error('INCOMPLETE fetch (now<20 or coming<40), keep old movies-cn.json');
               process.exit(1);
