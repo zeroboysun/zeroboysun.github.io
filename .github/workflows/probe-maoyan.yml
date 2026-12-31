@@ -1,0 +1,31 @@
+name: probe-maoyan
+
+on:
+  workflow_dispatch:
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe maoyan endpoints from runner
+        run: |
+          UA='Mozilla/5.0 (iPhone; CPU iPhone OS 16_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Mobile/15E148 Safari/604.1'
+          echo "=== movieOnInfoList ==="
+          curl -s -m 20 -o /tmp/on.json -w "http=%{http_code} size=%{size_download}\n" -A "$UA" -H "Referer: https://m.maoyan.com/" "https://m.maoyan.com/ajax/movieOnInfoList?token="
+          head -c 200 /tmp/on.json; echo
+          echo "=== comingList ==="
+          curl -s -m 20 -o /tmp/c.json -w "http=%{http_code} size=%{size_download}\n" -A "$UA" -H "Referer: https://m.maoyan.com/" "https://m.maoyan.com/ajax/comingList?token=&ci=1&limit=10&offset=0"
+          head -c 200 /tmp/c.json; echo
+          echo "=== detailmovie ==="
+          curl -s -m 20 -o /tmp/d.json -w "http=%{http_code} size=%{size_download}\n" -A "$UA" -H "Referer: https://m.maoyan.com/" "https://m.maoyan.com/ajax/detailmovie?movieId=1694770"
+          head -c 200 /tmp/d.json; echo
+          echo "=== pc films ==="
+          curl -s -m 20 -o /tmp/pc.html -w "http=%{http_code} size=%{size_download}\n" -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36" "https://www.maoyan.com/films?showType=1&offset=0"
+          head -c 120 /tmp/pc.html; echo
+          echo "=== piaofang dashboard-ajax ==="
+          TS=$(date +%s)000
+          curl -s -m 20 -o /tmp/pf.json -w "http=%{http_code} size=%{size_download}\n" -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36" -H "Referer: https://piaofang.maoyan.com/dashboard" "https://piaofang.maoyan.com/dashboard-ajax?orderType=0&uuid=1&timeStamp=$TS&index=0&channelId=40009&sVersion=2&key=A013F70DB97834C0A5492378BD76C53A"
+          head -c 160 /tmp/pf.json; echo
+          echo "=== board/1 ==="
+          curl -s -m 20 -o /tmp/b1.html -w "http=%{http_code} size=%{size_download}\n" -A "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36" "https://www.maoyan.com/board/1"
+          head -c 120 /tmp/b1.html; echo
